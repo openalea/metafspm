@@ -75,11 +75,10 @@ BARRIERS = {"tip_zone": 0., "tip_barrier": 0., "young_zone": 0.1, "young_barrier
 
 # ArchiSimple's wheat with thinner roots, both models at their full potential: WHEAT's diameters come from Wheat-BRIDGES'
 # calibration, where the roots' growth was limited by carbon; at potential its roots reach 70 m and 1.5 g per plant
-# after 25 days, some 30 times the shoot's structural mass. A root's mass goes with its diameter squared and its
-# elongation rate with EL times its diameter: seminal roots of 0.4 mm (instead of 0.7), laterals of about a fifth of
-# their parent's excess diameter over Dmin (RMD 0.2 instead of 0.57) and EL 1.4 times WHEAT's (the seminal roots'
-# elongation about 0.8 of WHEAT's, still some 46 cm deep at 25 days) give a shoot:root ratio near 1
-THINNER_ROOTS = {"D_ini": 0.4e-3, "RMD": 0.2, "EL": 1.4 * WHEAT_ON_A_SHOOT["EL"]}
+# after 25 days, some 30 times the shoot's structural mass. A root's mass goes with its diameter squared: seminal
+# roots of 0.4 mm (instead of 0.7), WHEAT's elongation EL kept (some 33 cm deep at 25 days), and laterals of 0.3 of
+# their parent's excess diameter over Dmin (RMD 0.3 instead of 0.57) give a shoot:root ratio near 1
+THINNER_ROOTS = {"D_ini": 0.4e-3, "RMD": 0.3}
 
 WHEAT_SCENARIO = {
     # the crown (WheatCrown) and the anchors of the shoot and the roots on it
