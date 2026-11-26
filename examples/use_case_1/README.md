@@ -127,8 +127,8 @@ per population, its nodes the Compartments of GRANAP's sections (anatomy mode).
   sections, the roots' barriers (MECHA's `Development`, by their distance from the tip: no root maturation model is
   ported), Caribu's `PlantOptics`, CNW-Grass's `GasExchange`, MECHA's `MechaHydraulics`.
 - **Its scenario,** `WHEAT_SCENARIO`: the crown, Adel's leaf shapes CN-Wheat's (`LeafShapes.cnwheat()`: echap's
-  Mercia profiles and Soissons' midribs, as CNW-Grass's stand; Adel's samples by default), `WHEAT_ON_A_SHOOT` and
-  the anchors, GRANAP's wheat root
+  Mercia profiles and Soissons' midribs, as CNW-Grass's stand; Adel's samples by default), `WHEAT_ON_A_SHOOT` with
+  thinner roots (`THINNER_ROOTS`, below) and the anchors, GRANAP's wheat root
   (`for_wheat_root`) and monocot stem, sheath and leaf, a soil node per root section, MECHA's soil boundary on it
   (`node_dirichlet`) and no collar condition, MECHA's sections reduced onto their conduits (`reduction =
   staticmethod(scenario_reduction)`, the scenario's `reduced`, `reduced_where`: a filter of the SubOrgans, every
@@ -280,6 +280,16 @@ What `run.py`'s run from the sowing shows (2026-11-04), the ports' gaps first:
   on the soil temperature (a constant 12 °C forcing) and an offered structural mass (`struct_mass_input`) that no
   model provides, infinite by default. So growth responds neither to the soil's water nor to the light. No carbon is
   allocated: the leaves' assimilation `An` is recorded but feeds no other model.
+
+- **Roots at a realistic potential.** Both models stay at their full potential, so the roots' parameters set the
+  shoot:root ratio. WHEAT's diameters come from Wheat-BRIDGES' calibration, where carbon limited the roots' growth:
+  at potential they gave 71 m and 1.5 g of roots per plant at 25 days, some 30 times the shoot's structural mass
+  (Adel's blade area times CN-Wheat's structural benchmarks: about 20 g m-2 for the laminae, 0.08 to 0.18 g m-1 for
+  the sheaths). A root's mass goes with its diameter squared and its elongation with EL times its diameter, so
+  lowering EL alone made the seminal roots too shallow (about 10 cm at 25 days). `THINNER_ROOTS` gives seminal
+  roots of 0.4 mm (instead of 0.7), laterals closer to Dmin (RMD 0.2 instead of 0.57) and EL 1.4 times WHEAT's.
+  The two-plant run (2026-11-26) then gives 1.7 m and 0.023 g of roots per plant at 14 days and 4.6 m and 0.058 g at
+  25 days: shoot:root 0.73 and 0.77. The diameters still need a measured source.
 
 - **Adel and ArchiSimple, a plant's stage.** The scenario's `start` (°Cd) advances Adel's shoot only: a shoot started
   at a few leaves has the roots of a seed; an older plant is a run resumed from a checkpoint.

@@ -10,7 +10,8 @@ translators linking their components.
                         gas exchange (CNW-Grass's GasExchange) and the water flow through the whole plant (MECHA's
                         MechaHydraulics), on one MPG whose nodes are the Compartments
     WHEAT_SCENARIO      the plant's scenario: the crown, Adel's blades (CN-Wheat's leaf shapes, LeafShapes.cnwheat:
-                        CNW-Grass's stand's), ArchiSimple's wheat on a shoot and its anchor,
+                        CNW-Grass's stand's), ArchiSimple's wheat on a shoot with thinner roots (THINNER_ROOTS)
+                        and its anchor,
                         GRANAP's anatomies (a wheat root, the monocot stem, sheath and leaf), the barriers' zones,
                         MECHA's soil boundary on each root section's soil node, the sections reduced onto their
                         conduits
@@ -72,11 +73,19 @@ from component import NodalRootEmergence, WheatCrown, scene_translator
 # make its xylem immature, MECHA's, cutting it off), a suberized endodermis beyond
 BARRIERS = {"tip_zone": 0., "tip_barrier": 0., "young_zone": 0.1, "young_barrier": 1., "mature_barrier": 3.}
 
+# ArchiSimple's wheat with thinner roots, both models at their full potential: WHEAT's diameters come from Wheat-BRIDGES'
+# calibration, where the roots' growth was limited by carbon; at potential its roots reach 70 m and 1.5 g per plant
+# after 25 days, some 30 times the shoot's structural mass. A root's mass goes with its diameter squared and its
+# elongation rate with EL times its diameter: seminal roots of 0.4 mm (instead of 0.7), laterals of about a fifth of
+# their parent's excess diameter over Dmin (RMD 0.2 instead of 0.57) and EL 1.4 times WHEAT's (the seminal roots'
+# elongation about 0.8 of WHEAT's, still some 46 cm deep at 25 days) give a shoot:root ratio near 1
+THINNER_ROOTS = {"D_ini": 0.4e-3, "RMD": 0.2, "EL": 1.4 * WHEAT_ON_A_SHOOT["EL"]}
+
 WHEAT_SCENARIO = {
     # the crown (WheatCrown) and the anchors of the shoot and the roots on it
     "crown_depth": 0.02, "subcrown_elements": 2,
     "shoot_anchor": {"label": "StemElement", "last": True},
-    **WHEAT_ON_A_SHOOT, "root_anchor": {"label": "Seed"},
+    **WHEAT_ON_A_SHOOT, **THINNER_ROOTS, "root_anchor": {"label": "Seed"},
     # Adel's blades in two elements, their shapes CN-Wheat's (echap's Mercia profiles, Soissons' midribs), as
     # CNW-Grass's stand
     "n_sect": 2, "leaves": LeafShapes.cnwheat(),
