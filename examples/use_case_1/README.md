@@ -177,9 +177,10 @@ exchange's canopy height was 0 and no element exchanged (gs, An and the transpir
 
 ## The run (`run.py`)
 
-`run.py` is the script to read first: two plants over two weeks of May, hour by hour, from their sowing (`python
-run.py [days] [plants] [folder]`, by default 14 days, 2 plants, `outputs/from_sowing`). It reads top to bottom: the
-settings (days, plants, the time step, the sowing's date), the stand (one row, 5 cm apart, 3 cm deep), the Scene
+`run.py` is the script to read first: two plants over 25 days of May, hour by hour, from their sowing (`python
+run.py [days] [folder]`, by default 25 days, `outputs/from_sowing`). It reads top to bottom: the
+settings (days, the time step, the sowing's date), the stand (`SOWING_DENSITY` over `SCENE_SIZE`: rows 15 cm apart,
+plants 5 cm apart in them, 3 cm deep; by default one row of two plants, more rows when the scene is wider), the Scene
 (the plants, the soil and the light, the weather, the run configuration `Compute(threads="auto")`), its
 recorder (the tables, frames every 12 hours with their views, the first plant's sections once a day, a checkpoint a
 day, the last one kept), `scene.simulate(...)`, then `scene.recorder.pack()`, the frames in one archive, checked,

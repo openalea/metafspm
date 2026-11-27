@@ -1,7 +1,9 @@
 """
 Use case 1: wheat plants growing in their soil and their light, hour by hour, from their sowing.
 
-    python run.py [days] [plants] [folder]      by default 14 days, 2 plants, outputs/from_sowing
+    python run.py [days] [folder]      by default 25 days, outputs/from_sowing
+
+The stand is the settings' (SOWING_DENSITY over SCENE_SIZE): by default two plants in one row.
 
 Each plant is Adel's shoot on its crown, ArchiSimple's roots, GRANAP's anatomy of every section, MECHA's water flow
 from the soil to the leaves, CNW-Grass's gas exchange and Caribu's light (models.WheatPlant); the soil is Richards'
@@ -32,15 +34,25 @@ from models import (FRAME_VARIABLES, LIGHT_SCENARIO, SCENE_TRANSLATOR, SOIL_SCEN
                     WheatPlant, weather)
 
 DAYS = float(sys.argv[1]) if len(sys.argv) > 1 else 25
-PLANTS = int(sys.argv[2]) if len(sys.argv) > 2 else 2
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDER = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, "outputs", "from_sowing")
+FOLDER = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "outputs", "from_sowing")
 TIME_STEP = "1 h"
 START = "2026-05-10 00:00"     # the sowing, a May day: the first blade emerges after about a week (100 °Cd)
 
-# One row of plants 5 cm apart (rows 15 cm apart, the scene periodic), sown 3 cm deep, each turned a third of a
-# turn from the one before
-plants = stand(PLANTS, row_spacing=0.15, plant_spacing=0.05, depth=0.03, rotation=120.)
+# The stand: rows ROW_SPACING apart (m), sown at SOWING_DENSITY (plants m-2; 400/3: 5 cm apart in 15 cm rows) over
+# a scene of SCENE_SIZE (m: along the rows, x, and across them, y; the scene periodic): as many rows as fit across
+# it and as many plants per row as the density puts along it, at least one of each (the stand's extent the nearest
+# whole rows and plants). The plants sown 3 cm deep, each turned a third of a turn from the one before. By default
+# 0.10 x 0.15 m: one row of two plants; e.g. (0.40, 0.75): five rows of eight
+ROW_SPACING = 0.15
+SOWING_DENSITY = 400 / 3
+SCENE_SIZE = (0.10, 0.15)
+rows = max(1, round(SCENE_SIZE[1] / ROW_SPACING))
+plants_per_row = max(1, round(SCENE_SIZE[0] * SOWING_DENSITY * ROW_SPACING))
+plants = stand(rows * plants_per_row, rows=rows, row_spacing=ROW_SPACING, sowing_density=SOWING_DENSITY, depth=0.03,
+               rotation=120.)
+print(f"{rows * plants_per_row} plants: {rows} rows of {plants_per_row}, "
+      f"a scene of {plants.x_range:.3g} x {plants.y_range:.3g} m")
 
 scene = Scene(
     planting(plants, WheatPlant, WHEAT_SCENARIO),
