@@ -181,7 +181,11 @@ carbon()                                  # one time step: every step, in the sc
   share one plant (the roots' and the shoot's). It then works on `data_structure.entity_view(entities)`, a view of the
   DataStructure restricted to them (section 4). `None` (the default): every entity.
 - **Inheritance.** A subclass runs its bases' steps, a redefined step replacing its base's; `steps_removed =
-  ("name",)` removes inherited ones.
+  ("name",)` removes inherited ones, and `_name = rescheduled(Base._name, actual, rate)` places an inherited one at
+  another row, as if written with `@actual @rate` (the base's schedule unchanged). Within a row, the steps run in the
+  order their classes come in the reversed MRO (the last base's first): a class combining two components
+  (`class WaterAndSolutes(Hydraulics, Solutes)`, the first base's declarations winning) reschedules a step of the
+  second that reads what the first computes at the same row (MECHA's `MechaWaterAndSolutes`).
 - **Compiled steps.** A step may call a `numba.njit` function on its arrays; parameters reach it as arrays (zero-stride
   views when uniform).
 - **Random draws.** `self.random(stream, distribution="uniform", **parameters)` gives one reproducible draw per entity
@@ -337,8 +341,13 @@ class SoilDiffusion(FunctionalComponent):
   Dirichlet rows aside, a row holding its diagonal alone): checked once per matrix pattern (`solve.linear.
   SymmetryError` when it is not). A component declares the property, never a library: the run maps it to a backend,
   e.g. `Compute(linear_solver={"symmetric": "cholmod"})` for Cholesky (MECHA's standard
-  problem declares it; its plant problem cannot: the leaves' vapour path makes it unsymmetric once they transpire). A graph system's equations class, to call or re-solve its
-  equations outside the component, is `Component._system.equations`.
+  problem declares it; its plant problem cannot: the leaves' vapour path makes it unsymmetric once they transpire).
+  `@graph_system(diagonal_pivoting=True)` declares that its pivots are best kept on the diagonal (each field's own
+  block diagonally dominant in its columns, a large coupling between its fields): SuperLU's backends then factorise
+  it in their symmetric mode, where partial pivoting would leave the diagonal and fill the factors (MECHA's water and
+  sucrose coupled on a needle, `MechaWaterAndSolutes`: 1 s a solve against 25). A graph system's equations class, to
+  call or re-solve its equations outside the component, is `Component._system.equations`; another graph system's
+  equations class may subclass it, its methods and boundary sets inherited, one set to `None` left out.
 - **Outputs and Jacobians.** `@graph_output(name, location=...)` derives outputs after the solve; `@graph_jacobian`
   gives an analytic Jacobian (finite differences with graph colouring otherwise).
 
@@ -1224,7 +1233,8 @@ omitted) says how the scene uses the machine:
 
   A graph system's backend is, in this order: its qualified name's, `"Component._system"` (the component's class,
   or a base class declaring the system, as `Reduction(systems=)` names it); else that of a property it declares
-  (`solve.linear.SYSTEM_PROPERTIES`: `"symmetric"`, from `@graph_system(symmetric=True)`); else `"default"` (the
+  (`solve.linear.SYSTEM_PROPERTIES`: `"symmetric"`, `"diagonal_pivoting"`, from `@graph_system(symmetric=True)` and
+  `(diagonal_pivoting=True)`); else `"default"` (the
   device's, `"superlu"` or `"cupy"`, when the mapping does not give it). A Kron reduction's and a static
   condensation's factorisations and solves are those of the system they belong to (MECHA's sections' archetypes: its
   plant problem's); what belongs to none (a network's equivalent conductance) is `"default"`'s. Within a backend,

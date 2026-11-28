@@ -30,9 +30,9 @@ class Spy(SuperLU):
     name = "spy"
     calls = []
 
-    def solve(self, matrix, rhs, key=None, symmetric: bool = False):
+    def solve(self, matrix, rhs, key=None, symmetric: bool = False, diagonal_pivoting: bool = False):
         type(self).calls.append(("solve", symmetric))
-        return super().solve(matrix, rhs, key=key, symmetric=symmetric)
+        return super().solve(matrix, rhs, key=key, symmetric=symmetric, diagonal_pivoting=diagonal_pivoting)
 
     def solve_once(self, matrix, rhs, symmetric: bool = False):
         type(self).calls.append(("solve_once", symmetric))
@@ -228,4 +228,4 @@ def test_the_systems_linear_system_reaches_its_solves(spy):
     with Compute(linear_solver={"GridWater._water": "spy"}).limits():
         component()
     assert Spy.calls and all(call == ("solve", True) for call in Spy.calls)
-    assert linear.SYSTEM_PROPERTIES == ("symmetric",)
+    assert linear.SYSTEM_PROPERTIES == ("symmetric", "diagonal_pivoting")

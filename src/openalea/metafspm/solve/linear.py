@@ -67,7 +67,13 @@ count found fastest on the system's own solves, BlockThreads), PARDISO's "comput
 "sequence" (one): deterministic, each block factorised in one thread, the same blocks whatever the number of
 threads. Each solve's time and threads are counted in the Compute's timing ("solve.<name>": run.json).
 
-A solver: LinearSolver.solve(matrix, rhs, key=None, symmetric=False); key names the system (its caches: patterns,
+A system declared diagonal_pivoting=True (each field's own block diagonally dominant in its columns, the coupling
+between its fields large) is factorised by SuperLU's backends in their symmetric mode, the diagonal kept as pivot
+unless below DIAGONAL_PIVOT_THRESHOLD of its column's largest: partial pivoting would leave the diagonal and fill
+the factors (MECHA's water and sucrose coupled on a needle: 27 million entries and 25 s a solve, against 8 million
+and 1 s). The other backends pivot their own way (PARDISO, MUMPS) or keep the diagonal already (CHOLMOD).
+
+A solver: LinearSolver.solve(matrix, rhs, key=None, symmetric=False, diagonal_pivoting=False); key names the system (its caches: patterns,
 orderings, factors), None for none; solve_once(matrix, rhs, symmetric) and factorize(matrix, symmetric). A new one
 is registered in LINEAR_SOLVERS by name.
 """
@@ -101,8 +107,10 @@ PATTERN_BYTES_KEPT = 64 * 2 ** 20   # the patterns a solver keeps, in bytes over
                                     # plant's pattern changes at every step, its former ones would pile up
 
 
-SYSTEM_PROPERTIES = ("symmetric",) # the properties a graph system declares (@graph_system) that a mapping may name,
-                                    # in the order a system's are looked up
+SYSTEM_PROPERTIES = ("symmetric", "diagonal_pivoting")   # the properties a graph system declares (@graph_system)
+                                    # that a mapping may name, in the order a system's are looked up
+DIAGONAL_PIVOT_THRESHOLD = 0.01     # a diagonal_pivoting system's: SuperLU keeps the diagonal entry as its pivot unless
+                                    # it is below this fraction of its column's largest (SymmetricMode)
 
 
 @dataclass(frozen=True)
@@ -117,6 +125,10 @@ class LinearSystem:
     @property
     def symmetric(self) -> bool:
         return "symmetric" in self.properties
+
+    @property
+    def diagonal_pivoting(self) -> bool:
+        return "diagonal_pivoting" in self.properties
 
 
 class SymmetryError(ValueError):
@@ -197,19 +209,21 @@ class LinearSolver:
             raise ImportError(f"Compute(linear_solver={cls.name!r}) needs the package {cls.package}: "
                               f"{cls.install}") from error
 
-    def solve(self, matrix, rhs, key=None, symmetric: bool = False) -> np.ndarray:
+    def solve(self, matrix, rhs, key=None, symmetric: bool = False, diagonal_pivoting: bool = False) -> np.ndarray:
         """x of matrix · x = rhs (a sparse matrix, a vector); *key* the system's (its caches), *symmetric* its
-        declaration (checked once per pattern); its time counted as "solve.<name>" (Compute.timed)."""
+        declaration (checked once per pattern), *diagonal_pivoting* its (SuperLU's backends: the diagonal kept as
+        pivot); its time counted as "solve.<name>" (Compute.timed)."""
         from openalea.metafspm.compute import Compute
         compute = Compute.current()
         threads = [1]                                # the blocks' threads, set by _solve
         started = perf_counter()
         try:
-            return self._solve(matrix, rhs, key, symmetric, compute, threads)
+            return self._solve(matrix, rhs, key, symmetric, compute, threads, diagonal_pivoting)
         finally:
             compute.count(f"solve.{self.name}", perf_counter() - started, threads[0])
 
-    def _solve(self, matrix, rhs, key, symmetric: bool, compute, threads: list) -> np.ndarray:
+    def _solve(self, matrix, rhs, key, symmetric: bool, compute, threads: list,
+               diagonal_pivoting: bool = False) -> np.ndarray:
         if not issparse(matrix):
             return np.linalg.solve(np.asarray(matrix, dtype=np.float64), rhs)
         matrix = csc_matrix(matrix, dtype=np.float64)
@@ -222,14 +236,14 @@ class LinearSolver:
         if pattern.blocks is None:
             pattern.blocks = _blocks(matrix)
         if not pattern.blocks:
-            x, pattern.state[0] = self.factor_solve(matrix, rhs, pattern.state.get(0), symmetric)
+            x, pattern.state[0] = self.factor_solve(matrix, rhs, pattern.state.get(0), symmetric, diagonal_pivoting)
             return np.asarray(x, dtype=np.float64)
         x = np.empty(matrix.shape[0], dtype=np.float64)
 
         def block_solve(b):
             block = pattern.blocks[b]
             value, pattern.state[b] = self.factor_solve(block.matrix(matrix.data), rhs[block.rows],
-                                                        pattern.state.get(b), symmetric)
+                                                        pattern.state.get(b), symmetric, diagonal_pivoting)
             return block.rows, value
 
         most = block_threads(compute, len(pattern.blocks), self.block_section)
@@ -256,8 +270,9 @@ class LinearSolver:
             x[rows] = value
         return x
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
-        """(x, state): a block's solution, and the state kept for its next solve of the same pattern."""
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
+        """(x, state): a block's solution, and the state kept for its next solve of the same pattern
+        (*diagonal_pivoting*: a system declaring it, for the backends that choose their pivots: SuperLU's)."""
         raise NotImplementedError
 
     def solve_once(self, matrix, rhs, symmetric: bool = False) -> np.ndarray:
@@ -312,21 +327,37 @@ class LinearSolver:
                 del self._patterns[key]
 
 
+def _diagonal_factor(matrix):
+    """SuperLU's factorisation keeping the diagonal as pivot (a diagonal_pivoting system's): its symmetric mode, the
+    MMD_AT_PLUS_A ordering, DIAGONAL_PIVOT_THRESHOLD."""
+    return splu(matrix, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=DIAGONAL_PIVOT_THRESHOLD,
+                options=dict(SymmetricMode=True))
+
+
 class SuperLU(LinearSolver):
-    """scipy's SuperLU, the MMD_AT_PLUS_A ordering (spsolve): nothing kept."""
+    """scipy's SuperLU, the MMD_AT_PLUS_A ordering (spsolve): nothing kept. A diagonal_pivoting system's in its
+    symmetric mode (_diagonal_factor)."""
     name = "superlu"
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
+        if diagonal_pivoting:
+            return np.asarray(_diagonal_factor(matrix).solve(rhs), dtype=np.float64), None
         return np.asarray(spsolve(matrix, rhs, permc_spec="MMD_AT_PLUS_A"), dtype=np.float64), None
 
 
 class SuperLUReuse(LinearSolver):
     """SuperLU, its ordering (the factorisation's column permutation) kept while the pattern does not change, the
     matrix permuted by it and factorised in that order; the factorisation itself kept while the matrix does not
-    change (its values equal). The same solution as SuperLU's, bit for bit (the same permutation)."""
+    change (its values equal). The same solution as SuperLU's, bit for bit (the same permutation). A diagonal_pivoting
+    system's factorisation kept while its matrix does not change, each new one SuperLU's (its ordering found again:
+    its symmetric mode permutes rows and columns alike)."""
     name = "superlu_reuse"
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
+        if diagonal_pivoting:
+            if state is None or not np.array_equal(state["values"], matrix.data):
+                state = {"values": matrix.data.copy(), "factor": _diagonal_factor(matrix)}
+            return np.asarray(state["factor"].solve(rhs), dtype=np.float64), state
         if state is not None and "factor" in state and np.array_equal(state["values"], matrix.data):
             factor, permuted = state["factor"], state["permuted"]      # the same matrix: its factorisation
         elif state is None:                                            # its first: the ordering found
@@ -350,7 +381,7 @@ class Cholmod(LinearSolver):
     install = ("conda install -c conda-forge \"scikit-sparse>=0.5\" (or pip install \"scikit-sparse>=0.5\", built from "
                "source)")
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
         if not symmetric:
             return np.asarray(spsolve(matrix, rhs, permc_spec="MMD_AT_PLUS_A"), dtype=np.float64), None
         from sksparse.cholmod import cho_factor
@@ -420,11 +451,11 @@ class Cupy(LinearSolver):
         from openalea.metafspm import backend
         backend.cupy_modules()
 
-    def solve(self, matrix, rhs, key=None, symmetric: bool = False) -> np.ndarray:
+    def solve(self, matrix, rhs, key=None, symmetric: bool = False, diagonal_pivoting: bool = False) -> np.ndarray:
         from openalea.metafspm import backend
         from openalea.metafspm.compute import Compute
         if not issparse(matrix) or matrix.nnz < backend.DEVICE_MIN_NONZEROS:
-            return super().solve(matrix, rhs, key=key, symmetric=symmetric)
+            return super().solve(matrix, rhs, key=key, symmetric=symmetric, diagonal_pivoting=diagonal_pivoting)
         matrix = csc_matrix(matrix, dtype=np.float64)
         matrix.sort_indices()
         pattern = self._pattern(matrix, key)
@@ -437,7 +468,9 @@ class Cupy(LinearSolver):
         with compute.timed(f"solve.{self.name}"):
             return compute.backend().spsolve(matrix, np.asarray(rhs, dtype=np.float64), device)
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
+        if diagonal_pivoting:
+            return np.asarray(_diagonal_factor(matrix).solve(rhs), dtype=np.float64), None
         return np.asarray(spsolve(matrix, rhs, permc_spec="MMD_AT_PLUS_A"), dtype=np.float64), None
 
 
@@ -478,7 +511,7 @@ class Pardiso(LinearSolver):
     install = "pip install pypardiso (or conda install -c conda-forge pypardiso; MKL: x86 only)"
     block_section = "compute"
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
         if state is None or state.get("factor") is None:
             state = {"factor": _PardisoFactor(matrix)}
         return np.asarray(state["factor"].call(matrix, rhs), dtype=np.float64), state
@@ -496,7 +529,7 @@ class Mumps(LinearSolver):
     install = "conda install -c conda-forge python-mumps (pip builds MUMPS from source)"
     block_section = "sequence"
 
-    def factor_solve(self, matrix, rhs, state, symmetric: bool):
+    def factor_solve(self, matrix, rhs, state, symmetric: bool, diagonal_pivoting: bool = False):
         import mumps
         if state is None or state.get("factor") is None:
             context = mumps.Context()
@@ -646,7 +679,8 @@ def solve(matrix, rhs, system: LinearSystem = None) -> np.ndarray:
     under system.key, its symmetric declaration given."""
     from openalea.metafspm.compute import Compute
     return Compute.current().linear(system).solve(matrix, rhs, key=None if system is None else system.key,
-                                                  symmetric=system is not None and system.symmetric)
+                                                  symmetric=system is not None and system.symmetric,
+                                                  diagonal_pivoting=system is not None and system.diagonal_pivoting)
 
 
 def held_rows(matrix) -> np.ndarray:
