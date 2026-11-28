@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 import pytest
 import scipy.sparse as sp
-from scipy.sparse.linalg import spsolve
+from scipy.sparse.linalg import splu, spsolve
 
 from openalea.metafspm.compute import Compute
 from openalea.metafspm.coupling.component import FunctionalComponent, parameter, state_variable
@@ -76,6 +76,49 @@ def test_superlu_reuse_gives_superlus_solution_bit_for_bit():
         np.testing.assert_array_equal(reuse.solve(values, b, key="system"), expected)
     patterns = reuse._patterns["system"]
     assert len(patterns) == 1 and patterns[0].state[0]["permuted"]
+
+
+def _coupled_fields(n=300, seed=1):
+    """Two fields' matrix as MECHA's water and sucrose: each field's block a conductance network's (its diagonal the
+    largest of its columns, spanning ten orders of magnitude), their coupling large, so that partial pivoting leaves
+    the diagonal."""
+    rng = np.random.default_rng(seed)
+    water, _ = _matrix(n, seed)
+    sucrose, _ = _matrix(n, seed + 1, symmetric=False)
+    scales = sp.diags(10. ** rng.uniform(-8., 2., n))
+    coupling = sp.diags(rng.uniform(1e3, 1e4, n)) @ (sp.eye(n) + sp.random(n, n, density=3. / n, random_state=seed))
+    return sp.bmat([[water @ scales, coupling], [1e-3 * coupling.T, sucrose]]).tocsc(), rng.normal(size=2 * n)
+
+
+@pytest.mark.parametrize("name", ["superlu", "superlu_reuse"])
+def test_a_diagonal_pivoting_system_keeps_superlus_pivots_on_the_diagonal(name):
+    """SuperLU's backends factorise a diagonal_pivoting system in their symmetric mode: the same solution as partial
+    pivoting's to round-off, its factors no fuller than the diagonal's ordering gives (superlu_reuse: its factorisation
+    kept while the matrix does not change)."""
+    A, b = _coupled_fields()
+    solver = linear_solver(name)
+    x = solver.solve(A, b, key="coupled", diagonal_pivoting=True)
+    expected = spsolve(A, b, permc_spec="MMD_AT_PLUS_A")
+    np.testing.assert_allclose(x, expected, rtol=1e-8, atol=1e-12 * np.abs(expected).max())
+    assert np.abs(A @ x - b).max() <= 1e-9 * np.abs(b).max()
+    np.testing.assert_array_equal(solver.solve(A, b, key="coupled", diagonal_pivoting=True), x)
+    diagonal, partial = linear._diagonal_factor(A), splu(A, permc_spec="MMD_AT_PLUS_A")
+    assert diagonal.L.nnz + diagonal.U.nnz < partial.L.nnz + partial.U.nnz      # partial pivoting's fill avoided
+
+
+def test_a_graph_systems_diagonal_pivoting_is_its_linear_systems_property():
+    @dataclass
+    class Diagonal(FunctionalComponent):
+        @graph_system(node_unknowns=["u"], diagonal_pivoting=True)
+        class _coupled:
+            @node_balance(field="u")
+            def _u(self, u):
+                return u
+
+    system = linear.LinearSystem(properties=frozenset({"diagonal_pivoting"}))
+    assert system.diagonal_pivoting and not system.symmetric
+    assert Diagonal._graph_system_specs["_coupled"]["diagonal_pivoting"]
+    assert linear.resolve({"default": "superlu", "diagonal_pivoting": "superlu_reuse"}, system) == "superlu_reuse"
 
 
 def test_a_symmetric_declaration_is_checked_once_per_pattern():

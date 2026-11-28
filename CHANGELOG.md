@@ -10,6 +10,15 @@
 
 ### Added
 
+- `@graph_system(diagonal_pivoting=True)`: a system whose pivots are best kept on the diagonal (each field's block
+  diagonally dominant in its columns, a large coupling between its fields) is factorised by SuperLU's backends in
+  their symmetric mode (`solve.linear.DIAGONAL_PIVOT_THRESHOLD`, 0.01), where partial pivoting filled the factors
+  (MECHA's water and sucrose coupled on a needle: 1 s a solve against 25); a property a `Compute(linear_solver=)`
+  mapping may name. The other systems' solves are unchanged, bit for bit.
+- `rescheduled(Base._step, *decorators)`: an inherited step placed at another row of a subclass's schedule (e.g.
+  `_tail_weight = rescheduled(Solutes._tail_weight, actual, rate)`, as `@actual @rate`: after the other rates), its
+  options kept, the base's schedule unchanged: a class combining two components reschedules a step of the second
+  that reads what the first computes at the same row (MECHA's `MechaWaterAndSolutes`).
 - Use case 1 keeps what a user reads and runs (`run.py`, `models.py`, `component.py`, its README with a short note on
   its speed): its benchmark (`benchmark.py`, `memory_probe.py`) and the measurements are in
   `test/benchmarks/use_case_1/` (its README), its tests in `test/examples/test_use_case_1_plant.py` and

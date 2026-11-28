@@ -11,7 +11,7 @@ import pytest
 from openalea.metafspm.coupling.choregrapher import Choregrapher
 from openalea.metafspm.coupling.component import FunctionalComponent, StructuralComponent, state_variable
 from openalea.metafspm.data_structure.configs import PropsConfig, ScalesConfig as scales
-from openalea.metafspm.solve.decorator import actual, rate, state
+from openalea.metafspm.solve.decorator import actual, rate, rescheduled, state
 
 from growth import DOC, make_chain
 
@@ -130,3 +130,33 @@ def test_unknown_removed_steps_raise():
     _, data_structure, _ = make_chain()
     with pytest.raises(ValueError, match="no step named"):
         Wrong(data_structure=data_structure)
+
+
+@dataclass
+class CarbonRespiringLast(Carbon):
+    """The inherited respiration rescheduled as @actual @rate: after the other rates, before the states."""
+    _respiration = rescheduled(Carbon._respiration, actual, rate)
+
+
+def test_a_rescheduled_step_moves_in_the_subclass_only():
+    base = [f.name for group in Choregrapher().schedule_of(Carbon).values() for f in group]
+    moved = Choregrapher().schedule_of(CarbonRespiringLast)
+    stages = {f.name: Choregrapher().stages_of(priority) for priority, group in moved.items() for f in group}
+    assert stages["respiration"] == ("rate", "actual")
+    assert [f.name for group in Choregrapher().schedule_of(Carbon).values() for f in group] == base
+    assert Carbon._respiration.__qualname__ == "Carbon._respiration"
+    _, data_structure, _ = make_chain()
+    CarbonRespiringLast(data_structure=data_structure)()
+    reference, base_structure, _ = make_chain()
+    Carbon(data_structure=base_structure)()
+    for name in ("respiration", "sugar"):
+        np.testing.assert_array_equal(data_structure.get(name), base_structure.get(name))
+
+
+def test_rescheduled_refuses_a_renamed_step_or_a_plain_function():
+    with pytest.raises(ValueError, match="keeps its name"):
+        @dataclass
+        class Renamed(Carbon):
+            _other = rescheduled(Carbon._respiration, actual, rate)
+    with pytest.raises(ValueError, match="not a step"):
+        rescheduled(lambda self: None, rate)

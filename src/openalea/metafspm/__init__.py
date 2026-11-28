@@ -15,8 +15,8 @@ from openalea.metafspm.scene.scene import Scene
 from openalea.metafspm.solve.decorator import (actual, allocation, archetype_derived, axial, boundary_condition,
                                                boundary_set, deficit, edge_law, explicit_term, graph_jacobian,
                                                graph_output, graph_system, input_jacobian, node_balance, node_rate,
-                                               pool_balance, postsegmentation, potential, rate, segmentation, state,
-                                               stepinit, totalrate, totalstate)
+                                               pool_balance, postsegmentation, potential, rate, rescheduled,
+                                               segmentation, state, stepinit, totalrate, totalstate)
 from openalea.metafspm.solve.reduction import Reduction, Relative
 
 # The public API: what models, scenes and tutorials import from openalea.metafspm (one import style)
@@ -28,6 +28,6 @@ __all__ = [
     "deficit", "edge_law", "explicit_term", "forcing_variable", "geometry_input", "graph_jacobian", "graph_output",
     "graph_system", "input_jacobian", "input_variable", "node_balance", "node_rate", "parameter", "parameter_table",
     "planting", "planting_variable", "pool_balance", "postsegmentation", "potential", "pulse", "rate",
-    "read_scenarios", "run_variants", "segmentation", "setting", "stand", "state", "state_variable", "stepinit",
+    "read_scenarios", "rescheduled", "run_variants", "segmentation", "setting", "stand", "state", "state_variable", "stepinit",
     "totalrate", "totalstate", "variants",
 ]
