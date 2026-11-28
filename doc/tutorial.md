@@ -108,7 +108,7 @@ outputs/dry/
   summaries/Plant/SeedlingWater/summaries.csv
                                      one row per plant and step: the plant's state variables, summed or averaged
   summaries/Soil/Soil/summaries.csv  one row per step: the soil grid's state variables
-  frames/frame_000000.glb ...        the whole scene every 6 hours (encoding3d), and their index scene.fspm.json
+  frames/frame_000000.glb ...        the whole scene every 6 hours (EcoBox), and their index scene.ecobox.json
   checkpoints/step_000048/           the last checkpoint, to restart from
 ```
 
@@ -139,14 +139,14 @@ more than they save ([user guide](user.md#populations-in-processes-computeproces
 ```python
 import json
 import pandas as pd
-from openalea import encoding3d
+from openalea import ecobox
 
 status = json.load(open("outputs/dry/run.json"))           # status["status"] == "finished", status["timing"]:
                                                            # per model and per component ("SeedlingWater.PlantWaterTransport")
 plant = pd.read_csv("outputs/dry/summaries/Plant/SeedlingWater/summaries.csv")
 soil = pd.read_csv("outputs/dry/summaries/Soil/Soil/summaries.csv")
-frames = encoding3d.read_index("outputs/dry/frames/scene.fspm.json")["frames"]
-last = encoding3d.read(frames[-1]["path"])                     # every variable of the plant and the soil, at 48 h
+frames = ecobox.read_index("outputs/dry/frames/scene.ecobox.json")["frames"]
+last = ecobox.read(frames[-1]["path"])                     # every variable of the plant and the soil, at 48 h
 ```
 
 The script prints, for each scenario:
@@ -159,25 +159,25 @@ dry: finished after 48 steps in 1.5 s (the seedling 0.3 s, the soil 1.0 s)
 
 The dry air pulls more water through the seedling than the humid one, despite its stomata half closed.
 
-- **ParaView.** encoding3d's reader plugin opens `frames/scene.fspm.json` and plays the frames as time steps.
+- **ParaView.** EcoBox's reader plugin opens `frames/scene.ecobox.json` and plays the frames as time steps.
 - **Shapes drawn for display** (e.g. GRANAP's root and leaf cross-sections). They are a recording choice:
   `SceneRecorder(..., display_period="1 d")` adds them to a frame every day, `display_plants=("p0",)` for some
   plants only. When the plant model *reduces* its sections (MECHA's water flow keeps a few nodes per section and
   computes the others from them), the frames store each section as one copy of its shape plus a few numbers, not
   every cell's value: a frame stays small (under 1 MB where a fully drawn one takes 30 MB or more), and the shapes
   and the formulas shared by many sections go once into `frames/parts/`. In ParaView, the layer
-  "<plant model> <component> instances" shows these sections; pick one and run "encoding3d Select at scale" to
+  "<plant model> <component> instances" shows these sections; pick one and run "EcoBox Select at scale" to
   colour its cells by their water potential, or tick the reader's "Evaluate Derived Fields" to colour every section
   (slower on large stands). `SceneRecorder(display="full")` writes every cell's value in every frame instead.
-- **One file to share.** `SceneRecorder(..., pack_at_finish=True)` packs `frames/` into `frames.fspm.zip` when the
+- **One file to share.** `SceneRecorder(..., pack_at_finish=True)` packs `frames/` into `frames.ecobox` when the
   run finishes (about a third of its size), checks the archive, then removes the folder (`pack_keep_folder=True`
-  keeps it); ParaView and encoding3d open the archive as they open the folder.
+  keeps it); ParaView and EcoBox open the archive as they open the folder.
 - **Restart.** `Scene.restore("outputs/dry/checkpoints/step_000048", **the same arguments)` continues the run.
   The recorder then cuts its tables back to the checkpoint's time, so a run that went past it leaves no duplicate
   rows. To go on with a changed parameter, build the scene with the changed scenario and resume with
   `scenario="current"`: `Scene.restore(path, scenario="current", **arguments)` applies the scene's scenarios after
   the load (by default, `"checkpoint"`, the run keeps the saved values).
-- **Another platform.** `openalea.metafspm.io.encoding3d.import_frame(path)` rebuilds the DataStructures from a frame,
+- **Another platform.** `openalea.metafspm.io.ecobox.import_frame(path)` rebuilds the DataStructures from a frame,
   bit for bit.
 
 ## 5. Variants within the declared bounds

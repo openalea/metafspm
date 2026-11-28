@@ -144,7 +144,7 @@ class GrassBRIDGES(CompositeModel):
   - `summaries/Plant/<Model>/summaries.csv` (sums and means per plant, and per environment grid in `summaries/Soil/` or
     `summaries/Atmosphere/`) replaces the
     summed CSV;
-  - `segments.csv` for the `segment_plants` and the encoding3d frames replace the NetCDF raw logs and the MTG pickles;
+  - `segments.csv` for the `segment_plants` and the EcoBox frames replace the NetCDF raw logs and the MTG pickles;
   - `run.json` (status, timing, provenance: the packages' versions and commits, seeds, links, parameters, the
     forcings applied; its former `"versions"`) and `scenario.json` replace the simulation log and the saved scenario;
   - `checkpoints/` restart a run;
@@ -240,7 +240,7 @@ populations give the same bits. Stored reference values of multi-plant scene sum
 ## 10. The recorder's tables in `summaries/`
 
 Every table a SceneRecorder writes is now in the output folder's `summaries/` (no fallback to the former paths);
-run.json, scenario.json, `forcings/`, `frames/`, `frames.fspm.zip` and `checkpoints/` stay at its root.
+run.json, scenario.json, `forcings/`, `frames/`, `frames.ecobox` and `checkpoints/` stay at its root.
 `recorder.table(name)` takes the table's path in `summaries/` (a `tables=` name alone still works).
 
 | Former | Now |

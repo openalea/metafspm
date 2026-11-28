@@ -1,7 +1,7 @@
 """
-encoding3d frames (openalea.metafspm.io.encoding3d): a DataStructure written then read is the same, bit for bit (its MPG's
+EcoBox frames (openalea.metafspm.io.ecobox): a DataStructure written then read is the same, bit for bit (its MPG's
 vertices, links and properties, its variables and their metadata), a simulation continues from it as from the
-original, and the files pass the encoding3d validator.
+original, and the files pass the EcoBox validator.
 """
 from dataclasses import dataclass, fields
 
@@ -9,15 +9,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from openalea import encoding3d
+from openalea import ecobox
 
-from openalea.encoding3d.validate import validate_bytes
+from openalea.ecobox.validate import validate_bytes
 
 from openalea.metafspm.coupling.component import StructuralComponent, state_variable
 from openalea.metafspm.data_structure.configs import ScalesConfig as scales
 from openalea.metafspm.data_structure.adaptive_grid import AdaptiveGridDataStructure
 from openalea.metafspm.data_structure.data_api import ArrayDataStructure, MPGDataStructure
-from openalea.metafspm.io.encoding3d import from_frame, to_frame, ucum_unit
+from openalea.metafspm.io.ecobox import from_frame, to_frame, ucum_unit
 from openalea.metafspm.scene.population import _build_population
 
 from growth import DOC, CarbonProbe, RootGrowthProbe
@@ -56,10 +56,10 @@ def _steps(models, n):
 
 
 def _round_trip(data_structures, **options):
-    data = encoding3d.to_bytes(to_frame(data_structures, **options))
+    data = ecobox.to_bytes(to_frame(data_structures, **options))
     report = validate_bytes(data)
     assert report.ok, str(report)
-    return from_frame(encoding3d.from_bytes(data))
+    return from_frame(ecobox.from_bytes(data))
 
 
 def _mpg_state(mtg) -> dict:
@@ -124,9 +124,9 @@ def test_a_simulation_continues_from_a_frame_bit_for_bit():
     data_structure = _population()
     models = _models(data_structure)
     _steps(models, 2)
-    data = encoding3d.to_bytes(to_frame({"plants": data_structure}, components={"plants": models}))
+    data = ecobox.to_bytes(to_frame({"plants": data_structure}, components={"plants": models}))
     _steps(models, 2)                                         # uninterrupted
-    again = from_frame(encoding3d.from_bytes(data))["plants"]
+    again = from_frame(ecobox.from_bytes(data))["plants"]
     _steps(_models(again), 2)                                 # restarted from the frame
     _same_variables(data_structure, again)
     _same_mpg(data_structure.mtg, again.mtg)
@@ -191,7 +191,7 @@ def test_the_instanced_properties_are_read_through_one_plan_per_scale():
     """The frame reads every MPG property of a scale with one location of the instanced vertices (Instances.plan): the
     same mask and values as MPG._property_at's (an entry of its own first, else the template's), at every scale and
     for every property, an explicit entry at an instanced vertex and object values included."""
-    from openalea.metafspm.io.encoding3d import _lookup, _mpg_properties
+    from openalea.metafspm.io.ecobox import _lookup, _mpg_properties
     mtg, _, _ = make_instanced_anatomy(n_segments=2)
     instanced = mtg.instances.vids_at_scale(mtg.scales.Compartment)
     mtg.set_values("label", instanced[:1], [mtg.property("label").get(int(instanced[1]), 0)])     # its own entry
@@ -266,14 +266,14 @@ def test_the_frame_reads_as_the_data_model():
 
 
 def test_a_variable_named_as_a_reserved_column_keeps_its_values():
-    """A variable named as one of encoding3d's reserved columns (sibling_order) is written under another column and read
+    """A variable named as one of EcoBox's reserved columns (sibling_order) is written under another column and read
     back under its name."""
     data_structure = _population()
     data_structure.register("sibling_order", np.arange(data_structure.n_nodes(), dtype=float), location="node")
     frame = to_frame({"plants": data_structure})
     assert "sibling_order" not in frame.data_structures[0].entity_set("SubOrgan").columns
-    assert validate_bytes(encoding3d.to_bytes(frame)).ok
-    again = from_frame(encoding3d.from_bytes(encoding3d.to_bytes(frame)))["plants"]
+    assert validate_bytes(ecobox.to_bytes(frame)).ok
+    again = from_frame(ecobox.from_bytes(ecobox.to_bytes(frame)))["plants"]
     np.testing.assert_array_equal(data_structure.get("sibling_order"), again.get("sibling_order"))
 
 
@@ -306,7 +306,7 @@ def test_a_model_lighting_the_plants_declares_its_variables_too():
     from dataclasses import field
     from types import SimpleNamespace
 
-    from openalea.metafspm.io.encoding3d import scene_to_frame
+    from openalea.metafspm.io.ecobox import scene_to_frame
 
     @dataclass
     class Light:
@@ -339,7 +339,7 @@ def test_the_geometry_is_a_mesh_by_scale():
     np.testing.assert_array_equal(segments.columns["id"][node_rows], data_structure.entity_ids("node")[np.repeat(triangles.owner, 3)])
     plants = data_structure.owner("Plant")[np.repeat(triangles.owner, 3)]
     np.testing.assert_array_equal(mesh.feature_rows["Plant"], plants)
-    assert validate_bytes(encoding3d.to_bytes(to_frame({"plants": data_structure}, components={"plants": [model]}))).ok
+    assert validate_bytes(ecobox.to_bytes(to_frame({"plants": data_structure}, components={"plants": [model]}))).ok
 
 
 def test_display_shapes_are_a_mesh_of_their_own():
@@ -367,7 +367,7 @@ def test_display_shapes_are_a_mesh_of_their_own():
     assert len(meshes["Marker"].positions) == 3 * data_structure.n_nodes()
     np.testing.assert_array_equal(frame.data_structures[0].entity_set("SubOrgan").columns["id"][
         meshes["Marker"].feature_rows["SubOrgan"][::3]], data_structure.entity_ids("node"))
-    assert validate_bytes(encoding3d.to_bytes(frame)).ok
+    assert validate_bytes(ecobox.to_bytes(frame)).ok
 
 
 def test_grids_are_rebuilt_exactly():
@@ -400,7 +400,7 @@ def test_a_mapping_is_written():
     assert written.source == ("plants", "SubOrgan") and written.target == ("soil", "cell")
     np.testing.assert_array_equal(written.columns["source"], data_structure.entity_ids("node")[rows])
     np.testing.assert_array_equal(written.columns["weight"], weights)
-    assert validate_bytes(encoding3d.to_bytes(frame)).ok
+    assert validate_bytes(ecobox.to_bytes(frame)).ok
 
 
 @pytest.mark.parametrize("unit, code", [("mm3 s-1 MPa-1", "mm3.s-1.MPa-1"), ("°C", "Cel"), ("°Cd", "K.d"),
@@ -443,7 +443,7 @@ def test_what_numbers_and_text_alone_cannot_hold():
 def test_absent_and_none_values_are_row_ranges():
     """The rows without a property, and those holding it as None, are written as half-open row ranges (a few runs,
     not one vid each), read back as they were; a frame of the former vid lists is refused."""
-    from openalea.metafspm.io.encoding3d import EXTRAS, _ranges_mask, _row_ranges
+    from openalea.metafspm.io.ecobox import EXTRAS, _ranges_mask, _row_ranges
     mask = np.array([0, 1, 1, 0, 0, 1, 0, 1, 1, 1], dtype=bool)
     assert _row_ranges(mask) == [1, 3, 5, 6, 7, 10]
     np.testing.assert_array_equal(_ranges_mask(_row_ranges(mask), mask.size), mask)
@@ -489,18 +489,18 @@ def test_frames_written_to_and_read_from_files(tmp_path):
     """export_frame and export_scene write .glb files, import_frame rebuilds the DataStructures from one."""
     from types import SimpleNamespace
 
-    from openalea.metafspm.io.encoding3d import export_frame, export_scene, import_frame
+    from openalea.metafspm.io.ecobox import export_frame, export_scene, import_frame
 
     data_structure = _population()
     models = _models(data_structure)
     export_frame(str(tmp_path / "frame.glb"), {"plants": data_structure}, components={"plants": list(models)}, time=2.,
                  time_unit="h")
-    assert encoding3d.read(str(tmp_path / "frame.glb")).time_unit == "h"
+    assert ecobox.read(str(tmp_path / "frame.glb")).time_unit == "h"
     rebuilt = import_frame(str(tmp_path / "frame.glb"))["plants"]
     for name in ("struct_mass", "length"):
         np.testing.assert_array_equal(rebuilt.get(name), data_structure.get(name))
     scene = SimpleNamespace(populations=[], environment=[], mappings=[], time=3600., step_count=1,
                             data_structures=lambda: {"plants": (data_structure, None, list(models))})
     export_scene(str(tmp_path / "scene.glb"), scene)
-    frame = encoding3d.read(str(tmp_path / "scene.glb"))
+    frame = ecobox.read(str(tmp_path / "scene.glb"))
     assert frame.time == 3600. and frame.step == 1 and [d.id for d in frame.data_structures] == ["plants"]

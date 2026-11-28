@@ -13,10 +13,10 @@ processes, around the Multiscale Tree Graph (MTG) of OpenAlea.
   coupling is explicit by default: a model reads what the models after it wrote at the step before (a one-step
   lag). Iterating chosen steps to a fixed point within the step (`FixedPoint`) is an option.
 - **Scenes** build plant populations from a planting table and run them with their environment models.
-- **Exchange**: scenes and DataStructures are written as encoding3d files (one glTF file per time step), which
-  ParaView displays and metafspm reads back bit for bit; other platforms read them only through encoding3d's
+- **Exchange**: scenes and DataStructures are written as ecobox files (one glTF file per time step), which
+  ParaView displays and metafspm reads back bit for bit; other platforms read them only through EcoBox's
   adapters, first proposals tested by hand; a metafspm model runs with another platform's
-  model in an encoding3d coupling session, that model a component (`RemoteComponent`).
+  model in an EcoBox coupling session, that model a component (`RemoteComponent`).
 
 ## Using models
 

@@ -221,14 +221,14 @@ every hour (the tables can be read while it runs):
   (`compute`) and the frames' archive;
 - `frames/`, while the run goes: a frame every 12 hours with its views (`frame_views="default"`), the sections of the
   first plant (`display_plants=["p0"]`) drawn in the frames of every 24 hours and the last (`display_period`);
-- `frames.fspm.zip`, at the end (`scene.recorder.pack()`): the frames folder in one archive, each file an unchanged
+- `frames.ecobox`, at the end (`scene.recorder.pack()`): the frames folder in one archive, each file an unchanged
   member. The archive is checked once written (every file of the folder a member, of the same size and CRC-32 read
-  back, and the archive valid by encoding3d's validator), then the folder is removed (`pack(keep_folder=True)`
-  keeps it; when the check fails, the folder stays and the error is raised). ParaView, `encoding3d.read_index` and
-  `read` open the archive as the folder; `encoding3d unpack frames.fspm.zip frames` gives it back;
+  back, and the archive valid by EcoBox's validator), then the folder is removed (`pack(keep_folder=True)`
+  keeps it; when the check fails, the folder stays and the error is raised). ParaView, `ecobox.read_index` and
+  `read` open the archive as the folder; `ecobox unpack frames.ecobox frames` gives it back;
 - `checkpoints/`: one a day, the last one kept (`keep_checkpoints=1`: each removed once the next is written; the
   anatomy templates and the reduced sections saved once, in `checkpoints/shared`, those no kept checkpoint uses
-  removed): `Scene.load_checkpoint` resumes the run from it, bit for bit, the frames unpacked from `frames.fspm.zip`
+  removed): `Scene.load_checkpoint` resumes the run from it, bit for bit, the frames unpacked from `frames.ecobox`
   into `frames/` again, the next ones added, all packed again at the end.
 
 **Its speed and memory.** `run.py` uses metafspm's defaults (`Compute(threads="auto")`, one process): about 40 s
@@ -254,16 +254,16 @@ segment ends), and:
 **The sections in the frames.** MECHA solves each section reduced (its conduits, soil node and vapour path kept),
 so the frames draw the first plant's sections as *instances* (metafspm's `display="instances"`, the recorder's
 default; `SceneRecorder(display="full")` for the former drawing): per section its transform and its kept nodes' `psi`; once
-per template and per archetype, in `frames/parts/` (listed in `scene.fspm.json`), the template's shape and nodes (their
+per template and per archetype, in `frames/parts/` (listed in `scene.ecobox.json`), the template's shape and nodes (their
 `tissue`) and the archetype's recovery operator; `psi` on every cell is a derived field, rebuilt for the sections you
-select. In ParaView (encoding3d's plugin): show the hidden layer "WheatPlant GranapAnatomy instances", pick a
-section, apply "encoding3d Select at scale" (scale SubOrgan): the section is drawn with `psi` on each cell (or tick
+select. In ParaView (EcoBox's plugin): show the hidden layer "WheatPlant GranapAnatomy instances", pick a
+section, apply "EcoBox Select at scale" (scale SubOrgan): the section is drawn with `psi` on each cell (or tick
 the reader's "Evaluate Derived Fields" for every section). `run.py`'s last line, `scene.recorder.pack()`, writes
-`frames.fspm.zip` (deflate, each frame an unchanged member: 16.3 MB for the 45.0 MB folder of a 2-plant 3-day run,
-which it then removes), which ParaView opens as the folder (`encoding3d.read_index` and `read` too; `encoding3d
-unpack` gives the folder back). `pvbatch encoding3d/paraview/check_in_paraview.py --instances shots
-outputs/<run>/frames.fspm.zip` checks it by hand (it passed on a 2-day run: three sections selected, their 30,065 and 3,420 cells' `psi` equal to
-`encoding3d.evaluate`'s).
+`frames.ecobox` (deflate, each frame an unchanged member: 16.3 MB for the 45.0 MB folder of a 2-plant 3-day run,
+which it then removes), which ParaView opens as the folder (`ecobox.read_index` and `read` too; `ecobox
+unpack` gives the folder back). `pvbatch ecobox/paraview/check_in_paraview.py --instances shots
+outputs/<run>/frames.ecobox` checks it by hand (it passed on a 2-day run: three sections selected, their 30,065 and 3,420 cells' `psi` equal to
+`ecobox.evaluate`'s).
 
 Its tests are in metafspm's `test/examples/test_use_case_1_assembly.py` (skipped without the ports), on one plant grown from its sowing to
 its first blade's emergence by daily steps (Adel and ArchiSimple grow it whatever the step; the light, the gas

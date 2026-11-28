@@ -1,23 +1,23 @@
-"""Filtered encoding3d frames, for logging (scales=, entities=, variables=, data_structures=): smaller, still valid
-encoding3d files, which from_frame refuses to rebuild."""
+"""Filtered EcoBox frames, for logging (scales=, entities=, variables=, data_structures=): smaller, still valid
+EcoBox files, which from_frame refuses to rebuild."""
 from dataclasses import dataclass
 
 import numpy as np
 import pytest
 
-from openalea import encoding3d
-from openalea.encoding3d.validate import validate_bytes, validate_sequence
+from openalea import ecobox
+from openalea.ecobox.validate import validate_bytes, validate_sequence
 
 from openalea.metafspm.coupling.component import state_variable
 from openalea.metafspm.data_structure.configs import ScalesConfig as scales
 from openalea.metafspm.data_structure.data_api import ArrayDataStructure, MPGDataStructure
-from openalea.metafspm.io.encoding3d import filter_frame, filtered_view_columns, from_frame, scene_to_frame, to_frame
+from openalea.metafspm.io.ecobox import filter_frame, filtered_view_columns, from_frame, scene_to_frame, to_frame
 from openalea.metafspm.scene.scene import Scene, SceneRecorder
 
 from growth import DOC, RootGrowthProbe
 from layered_anatomy import make_layered_anatomy, wiring
 from scene_doubles import DT, RootPopulation, SceneSoil, Seedlings, doubles_planting, soil_translator
-from test_encoding3d import _models, _population, _steps
+from test_ecobox import _models, _population, _steps
 
 
 @dataclass
@@ -43,7 +43,7 @@ def _plants():
 
 
 def _valid(frame) -> bytes:
-    data = encoding3d.to_bytes(frame)
+    data = ecobox.to_bytes(frame)
     report = validate_bytes(data)
     assert report.ok, str(report)
     return data
@@ -149,7 +149,7 @@ def test_views_against_a_variables_filter():
     layer = {"name": "roots", "source": {"data_structure": "plants", "kind": "segments", "entity_set": "SubOrgan"},
              "select": {"entity_set": "SubOrgan", "where": {"label": ["RootSegment"], "order": 1}},
              "color_by": {"entity_set": "SubOrgan", "variable": "psi"}, "tube": {"radius": "radius", "scale": 1.}}
-    document = {"encoding3d_views": 1, "configurations": {"c": {"layers": [layer]}}}
+    document = {"ecobox_views": 1, "configurations": {"c": {"layers": [layer]}}}
     assert filtered_view_columns(document, None) == []
     assert filtered_view_columns(document, {"soil": ["water_content"]}) == []          # another data structure
     assert filtered_view_columns(document, {"plants": {"SubOrgan": ["psi", "radius", "order"]}}) == []
@@ -163,7 +163,7 @@ def test_a_filtered_frame_is_not_rebuilt():
     data_structure, components = _plants()
     frame = to_frame({"plants": data_structure}, components={"plants": components}, variables=["length"])
     with pytest.raises(ValueError, match="filtered, for logging"):
-        from_frame(encoding3d.from_bytes(_valid(frame)))
+        from_frame(ecobox.from_bytes(_valid(frame)))
     with pytest.raises(ValueError, match="no entity"):
         filter_frame(to_frame({"plants": data_structure}), entities=[10 ** 9])
 
@@ -177,9 +177,9 @@ def test_a_scene_logs_filtered_frames(tmp_path):
                   frame_options=dict(data_structures=["RootPopulation"], entities=["p0"], variables=["length"])))
     scene.run()
     scene.run()
-    index = str(tmp_path / "log" / "frames" / "scene.fspm.json")
+    index = str(tmp_path / "log" / "frames" / "scene.ecobox.json")
     assert validate_sequence(index).ok
-    frame = encoding3d.read(str(tmp_path / "log" / "frames" / "frame_000002.glb"))
+    frame = ecobox.read(str(tmp_path / "log" / "frames" / "frame_000002.glb"))
     assert [data_structure.id for data_structure in frame.data_structures] == ["RootPopulation"]
     plants = frame.data_structures[0].entity_set("Plant")
     names = scene.populations[0].plant_names()

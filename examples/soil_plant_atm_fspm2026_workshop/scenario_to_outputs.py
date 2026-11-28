@@ -20,7 +20,7 @@ import sys
 
 import pandas as pd
 
-from openalea import encoding3d
+from openalea import ecobox
 from openalea.metafspm import parameter_table, Planting, planting, read_scenarios, Scene, SceneRecorder, variants
 
 from components import SeedlingStructure
@@ -51,8 +51,8 @@ def read_back(folder: str) -> dict:
         status = json.load(file)
     plant = pd.read_csv(os.path.join(folder, "summaries", "Plant", "SeedlingWater", "summaries.csv"))
     soil = pd.read_csv(os.path.join(folder, "summaries", "Soil", "Soil", "summaries.csv"))
-    frames = encoding3d.read_index(os.path.join(folder, "frames", "scene.fspm.json"))["frames"]
-    last = encoding3d.read(frames[-1]["path"])
+    frames = ecobox.read_index(os.path.join(folder, "frames", "scene.ecobox.json"))["frames"]
+    last = ecobox.read(frames[-1]["path"])
     return dict(status=status, plant=plant.assign(hour=plant["time"] / 3600.),
                 soil=soil.assign(hour=soil["time"] / 3600.), frames=frames, last_frame=last)
 

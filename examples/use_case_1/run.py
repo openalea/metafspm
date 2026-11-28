@@ -18,8 +18,8 @@ What the run writes in its folder, after every hour (all tables can be read whil
     summaries/conservation.csv
                         the plant's and the soil's water balances (inflow, outflow, change, residual)
     run.json            the run's progress, then its end: the time each model and component took
-    frames/             an encoding3d frame every 12 hours (open frames/scene.fspm.json in ParaView), while it runs
-    frames.fspm.zip     at the end, the frames packed into one file, checked, then the folder removed (ParaView
+    frames/             an EcoBox frame every 12 hours (open frames/scene.ecobox.json in ParaView), while it runs
+    frames.ecobox     at the end, the frames packed into one file, checked, then the folder removed (ParaView
                         opens the archive as the folder)
     checkpoints/        the last day's (Scene.load_checkpoint resumes the run from it, the frames unpacked again)
 """
@@ -77,4 +77,4 @@ scene = Scene(
 )
 
 scene.simulate(round(DAYS * 24))
-scene.recorder.pack()      # the frames in one file, frames.fspm.zip, checked, then the folder removed
+scene.recorder.pack()      # the frames in one file, frames.ecobox, checked, then the folder removed

@@ -63,10 +63,10 @@ A value an archetype derives (a section's condensed volumes, say) is a method of
 is live (KronReduction.shares, recover), its value in archetype.outputs[name]. An archetype's interior is factorised once.
 
 The structural model asks for a group's reduced template (Reduction.template_for) when it instances its anatomy:
-the full cells never enter the plant's DataStructure. For display only (an encoding3d frame's sections, drawn whole),
+the full cells never enter the plant's DataStructure. For display only (an EcoBox frame's sections, drawn whole),
 Reduction.recover_interiors gives every reduced group's interior values at once (one factorisation per archetype),
 full_rows the full template's rows a reduced one holds, and display_ids the ids the interior's vertices are written
-under (never a vertex id); for a frame drawing the groups as instances (io.encoding3d's display="instances"),
+under (never a vertex id); for a frame drawing the groups as instances (io.ecobox's display="instances"),
 Reduction.recovery_terms gives each group's kept values and its archetypes' weights, Archetype.recovery_operator each archetype's
 recovery as one linear operator (dense, derived while its factorisation is live up to DISPLAY_DENSE_MAX values, else
 its sparse system). An archetype: (the full template, the archetype variables' values or
@@ -89,7 +89,7 @@ from scipy.sparse import coo_matrix, csr_matrix
 from openalea.metafspm import kernels
 from openalea.metafspm.solve.network import kron_reduction
 
-# The ids of a reduced group's interior vertices in an output (an encoding3d frame's display rows: they are not the
+# The ids of a reduced group's interior vertices in an output (an EcoBox frame's display rows: they are not the
 # MPG's vertices): DISPLAY_ID_BASE + the group's vertex × DISPLAY_ROWS + the vertex's row in the full template, the
 # same from one frame to the next, above every vertex id
 DISPLAY_ID_BASE, DISPLAY_ROWS = 2 ** 52, 2 ** 24
@@ -394,7 +394,7 @@ class Reduction:
     def __getstate__(self):
         state = dict(self.__dict__)        # a checkpoint: the declaration, the templates and the archetypes (shared parts)
         state.update(_blends={}, _libraries={}, _pickles={}, model=None, instance=None, mtg=None)
-        state.pop("_display_parts", None)  # the frames' parts built from it (io.encoding3d): made again
+        state.pop("_display_parts", None)  # the frames' parts built from it (io.ecobox): made again
         state.pop("_table", None)          # the groups' arrays: per DataStructure and topology
         state.pop("_assigned", None)
         state.pop("_parameters_kept", None)  # the plants' parameters read: per DataStructure
@@ -1065,7 +1065,7 @@ class Reduction:
     def recovery_terms(self, data_structure, groups=None, system: str = None):
         """
         The reduced *groups* (entity indices of the location; default: all) as linear recoveries of their kept values,
-        for outputs drawing them as instances of their full templates (an encoding3d frame's display instances):
+        for outputs drawing them as instances of their full templates (an EcoBox frame's display instances):
         RecoveryTerms, the groups in their table's order. Group i's unknown of *system* on its full template's
         Compartments is Σ_c weights[i, c] · M_archetypes[archetype[i, c]] · inputs[i] (archetype −1: no term), M an archetype's
         recovery_operator, inputs[i] its kept nodes' values in *data_structure* then 1: recover_interiors' values on the

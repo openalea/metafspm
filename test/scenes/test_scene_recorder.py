@@ -118,4 +118,4 @@ def test_a_scene_recorded_without_a_step(tmp_path):
     scene.simulate(0)                                       # a static model: its built state, once
     assert _json(tmp_path / "run.json")["status"] == "finished" and _json(tmp_path / "run.json")["iterations"] == 0
     assert pd.read_csv(tmp_path / "summaries" / "Plant" / "Seedlings" / "summaries.csv")["time"].tolist() == [0.]
-    assert sorted(os.listdir(tmp_path / "frames")) == ["frame_000000.glb", "scene.fspm.json"]
+    assert sorted(os.listdir(tmp_path / "frames")) == ["frame_000000.glb", "scene.ecobox.json"]

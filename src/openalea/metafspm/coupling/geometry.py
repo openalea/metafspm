@@ -14,13 +14,13 @@ segment_triangles.
     triangles.owner          (T,): the node index of each triangle's element
     triangles.owner_ids      (T,) or None: for display shapes only, each triangle's owner by id, for those owned
                              by no node (owner -1): a reduced section's interior cells, by their display ids
-                             (solve.reduction.display_ids), which an encoding3d frame writes as rows of their own
+                             (solve.reduction.display_ids), which an EcoBox frame writes as rows of their own
     triangles.attributes     {name: (T,)}: per-triangle values a provider gives (Adel's "green": each triangle's
                              green share), kept through select, clip and concatenate (ATTRIBUTE_DEFAULTS)
 
 A component drawing shapes for display only (``display_triangles(where=None) -> Triangles``, e.g. GRANAP's sections,
-in the scene's frame) may also draw the groups of a Reduction as instances of their templates (an encoding3d frame's
-"instances" display, io.encoding3d): ``display_instances(owners) -> TemplateShapes``, each group's shape once per
+in the scene's frame) may also draw the groups of a Reduction as instances of their templates (an EcoBox frame's
+"instances" display, io.ecobox): ``display_instances(owners) -> TemplateShapes``, each group's shape once per
 template in the template's own coordinates, each triangle owned by the template row it shows, and a 4×4 per group
 placing it. Any reduction, at any location: a section's cells, a coarse cell's sub-cells, a reduced network's nodes.
 
