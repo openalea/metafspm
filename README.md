@@ -159,9 +159,9 @@ For a model built on MetaFSPM, see [Root_CyNAPS](https://github.com/GeraultTr/Ro
 
 ## Exchange with other platforms
 
-`openalea.metafspm.io.encoding3d` writes scenes and DataStructures as [encoding3d](https://github.com/openalea/encoding3d)
-files: one glTF file per time step, which ParaView displays with encoding3d's reader plugin. CPlantBox, GroIMP and
-VirtualPlantLab read them only through encoding3d's adapters, first proposals tested by hand. A file holds:
+`openalea.metafspm.io.ecobox` writes scenes and DataStructures as [ecobox](https://github.com/openalea/ecobox)
+files: one glTF file per time step, which ParaView displays with EcoBox's reader plugin. CPlantBox, GroIMP and
+VirtualPlantLab read them only through EcoBox's adapters, first proposals tested by hand. A file holds:
 
 - each MPG scale as a table, with every variable at its declared unit, kind and standard name;
 - the soil grids, the mappings between plants and soil;
@@ -171,7 +171,7 @@ VirtualPlantLab read them only through encoding3d's adapters, first proposals te
 the original.
 
 ```python
-from openalea.metafspm.io.encoding3d import export_scene, import_frame
+from openalea.metafspm.io.ecobox import export_scene, import_frame
 
 export_scene("scene.glb", scene)                         # one frame now
 data_structures = import_frame("scene.glb")              # {id: DataStructure}
@@ -181,18 +181,18 @@ scene = Scene(..., recorder=SceneRecorder("outputs", frame_period="1 d"))   # a 
 A reduction's groups (e.g. the cells of reduced cross sections) are written as instances of their templates
 (`SceneRecorder(display="instances")`, the default; `"full"` draws every recovered interior, `None` leaves them out):
 the templates and the archetypes' recovery operators are shared parts written once, and the reader rebuilds the values
-of the instances it selects. `SceneRecorder(pack_at_finish=True)` packs the frames into one `frames.fspm.zip` at
+of the instances it selects. `SceneRecorder(pack_at_finish=True)` packs the frames into one `frames.ecobox` at
 the end (`recorder.pack()`), checks it (every file a member, read back unchanged, the archive valid), then removes
-the folder (`pack_keep_folder=True` keeps it; `encoding3d unpack ARCHIVE.fspm.zip FOLDER` restores it; encoding3d
+the folder (`pack_keep_folder=True` keeps it; `ecobox unpack ARCHIVE.ecobox FOLDER` restores it; EcoBox
 and its ParaView reader also read the archive as it is, and a run resumed from a checkpoint unpacks it).
 Each frame's file is written by a writer thread while the next steps run (`SceneRecorder(frame_writing=
 "background")`, the default; `"synchronous"` in the step's thread; the same files): a checkpoint, `pack()` and the
 run's end wait for it, `recorder.wait_for_frames()` too.
 
-encoding3d's Python package, `openalea.encoding3d`, is a dependency of metafspm (`pyproject.toml` and
+EcoBox's Python package, `openalea.ecobox`, is a dependency of metafspm (`pyproject.toml` and
 `conda/environment.yml`, from `openalea3`). Until it is published there, clone
-[encoding3d](https://github.com/openalea/encoding3d) next to metafspm and install it from the clone
-(`pip install -e ../encoding3d`), leaving out the environment's `openalea.encoding3d` line.
+[ecobox](https://github.com/openalea/ecobox) next to metafspm and install it from the clone
+(`pip install -e ../ecobox`), leaving out the environment's `openalea.ecobox` line.
 
 ## Code Structure
 

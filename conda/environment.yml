@@ -11,8 +11,8 @@ dependencies:
   - scipy
   - pandas
   - threadpoolctl
-  - openalea.encoding3d  # the encoding3d exchange format (io.encoding3d); until it is published on openalea3, drop this
-                         # line and install the clone next to metafspm: pip install -e ../../encoding3d
+  - openalea.ecobox  # the EcoBox exchange format (io.ecobox); until it is published on openalea3, drop this
+                         # line and install the clone next to metafspm: pip install -e ../../ecobox
   - pip
   - pytest
   # let pip install the rest using pyproject.toml (if you are okay with conda/pip mix)

@@ -1,5 +1,5 @@
 """
-metafspm's DataStructures as encoding3d frames (the cross-platform scene format, https://github.com/openalea/encoding3d),
+metafspm's DataStructures as ecobox frames (the cross-platform scene format, https://github.com/openalea/ecobox),
 and back::
 
     frame = to_frame({"plants": data_structure, "soil": grid}, components={"plants": [growth, carbon]},
@@ -83,13 +83,13 @@ _GRAPH_RESERVED = ("id", "label", "complex", "parent", "edge_type", "sibling_ord
 _RELATION_RESERVED = ("id", "source", "target", "relation")
 
 
-def _encoding3d():
+def _ecobox():
     try:
-        from openalea import encoding3d
+        from openalea import ecobox
     except ImportError:
-        raise ImportError("openalea.encoding3d, a dependency of metafspm, is not installed (in development: clone encoding3d "
-                          "next to metafspm, then pip install -e ../encoding3d)") from None
-    return encoding3d
+        raise ImportError("openalea.ecobox, a dependency of metafspm, is not installed (in development: clone EcoBox "
+                          "next to metafspm, then pip install -e ../ecobox)") from None
+    return ecobox
 
 
 # ── Units, standard names, declarations ─────────────────────────────────────
@@ -97,7 +97,7 @@ def _encoding3d():
 def ucum_unit(unit) -> str:
     """The UCUM code of a metafspm declaration's unit: 'mm3 s-1 MPa-1' → 'mm3.s-1.MPa-1', '°C' → 'Cel', 'adim' →
     '1', 'mol of hexose' → 'mol{hexose}'; a unit with no UCUM code becomes an annotation ('{phyllochron}')."""
-    from openalea.encoding3d import ucum
+    from openalea.ecobox import ucum
     text = "" if unit is None or (isinstance(unit, float) and math.isnan(unit)) else str(unit).strip()
     if text in _DIMENSIONLESS:
         return "1"
@@ -211,8 +211,8 @@ def resolved_variables(variables, data_structure, components):
 
 
 def _variable(name: str, metadata: dict, standard_names: dict, derived: bool = False):
-    encoding3d = _encoding3d()
-    from openalea.encoding3d import ucum, vocabulary
+    ecobox = _ecobox()
+    from openalea.ecobox import ucum, vocabulary
     unit = ucum_unit(metadata.get("unit"))
     standard_name = standard_names.get(name)
     entry = vocabulary.standard_names().get(standard_name) if standard_name else None
@@ -232,7 +232,7 @@ def _variable(name: str, metadata: dict, standard_names: dict, derived: bool = F
     references = metadata.get("references")
     references = (references,) if isinstance(references, str) and references.strip() else tuple(references or ())
     doi = tuple(str(item) for item in (metadata.get("DOI") or ()) if str(item).strip())
-    return encoding3d.Variable(unit=unit, standard_name=standard_name, kind=_KINDS.get(metadata.get("kind")),
+    return ecobox.Variable(unit=unit, standard_name=standard_name, kind=_KINDS.get(metadata.get("kind")),
                             role="derived" if derived else _ROLES.get(metadata.get("role"), "state"),
                             description=description, minimum=number(metadata.get("min_value")),
                             maximum=number(metadata.get("max_value")), references=tuple(str(r) for r in references),
@@ -498,7 +498,7 @@ def _location_scales(data_structure) -> dict:
 def _mpg_data_structure(identifier: str, data_structure, metadata: dict, standard_names: dict, geometry: bool, components=(),
                         display_meshes: bool = True, display_plants=None, display: str = "instances",
                         variables=None):
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     data_structure.flush_mtg()                     # the MPG holds the variables' current values, as data_structure.mtg gives it
     mtg = data_structure.structure
     names = _scale_names(mtg)
@@ -680,29 +680,29 @@ def _mpg_data_structure(identifier: str, data_structure, metadata: dict, standar
             ends = np.concatenate([columns["source"], columns["target"]])
             endpoints = set(arrays["scale"][ends[(ends >= 0) & (ends < arrays["scale"].size)]].tolist())
             endpoint = names[endpoints.pop()] if len(endpoints) == 1 else names[mtg.scales.Compartment]
-            relations.append(encoding3d.Relation(names[scale], columns=columns, source_set=endpoint,
+            relations.append(ecobox.Relation(names[scale], columns=columns, source_set=endpoint,
                                               target_set=endpoint))
         else:
-            base_scales = encoding3d.model.BASE_SCALES             # a base scale at its position: declared as such
+            base_scales = ecobox.model.BASE_SCALES             # a base scale at its position: declared as such
             declared = names[scale] if names[scale] in base_scales and base_scales.index(names[scale]) + 1 == int(scale) \
                 else None
-            entity_sets.append(encoding3d.EntitySet(names[scale], columns=columns, rank=int(scale), scale=declared))
+            entity_sets.append(ecobox.EntitySet(names[scale], columns=columns, rank=int(scale), scale=declared))
     derived = set(data_structure.derived())
     for table in entity_sets + relations + ([scalars] if scalars is not None else []):
         _declare(table, metadata, standard_names, derived)
         for column in ("isanchor", "scale"):
             if column in table.columns and column not in table.variables:
-                table.variables[column] = encoding3d.Variable(unit="1", kind="descriptor", role="setting",
+                table.variables[column] = ecobox.Variable(unit="1", kind="descriptor", role="setting",
                                                            description=f"metafspm: the MPG property {column}")
         if DISPLAY_ONLY in table.columns:
-            table.variables[DISPLAY_ONLY] = encoding3d.Variable(
+            table.variables[DISPLAY_ONLY] = ecobox.Variable(
                 unit="1", kind="descriptor", role="setting",
                 description="metafspm: a row for display only, a reduced section's interior vertex (its values: the "
                             "reduced system's unknown recovered, its full template's properties, NaN otherwise); "
                             "not a vertex of the MPG")
         for column in LINK_COLUMNS:
             if column in table.columns:
-                table.variables[column] = encoding3d.Variable(
+                table.variables[column] = ecobox.Variable(
                     unit="1", kind="descriptor", role="setting",
                     description={"metafspm_complex": "metafspm: the MPG's own complex of the vertex (-1: none)",
                                  "metafspm_parent": "metafspm: the MPG's own parent of the vertex, at any scale "
@@ -718,7 +718,7 @@ def _mpg_data_structure(identifier: str, data_structure, metadata: dict, standar
         extras["instances"] = {instance_set.name: {"owners": instance_set.owners,
                                                    "derived": [field.name for field in instance_set.derived]}
                                for instance_set in instance_sets}
-    return encoding3d.DataStructure(identifier, kind="graph", entity_sets=entity_sets, relations=relations,
+    return ecobox.DataStructure(identifier, kind="graph", entity_sets=entity_sets, relations=relations,
                                  scalars=scalars, meshes=meshes, platform=PLATFORM, model="MPGDataStructure",
                                  extras={EXTRAS: extras}, instance_sets=instance_sets)
 
@@ -914,7 +914,7 @@ def _reduced_nodes(data_structure):
 def _instance_sets(data_structure, components, entity_sets: list, scale_of: dict, names: dict, translator: dict, extras: dict,
                    metadata: dict, standard_names: dict, plants=None, variables=None) -> list:
     """
-    The reduced groups of *data_structure* as encoding3d instance sets (specification §12), one per component drawing them
+    The reduced groups of *data_structure* as ecobox instance sets (specification §12), one per component drawing them
     (display_instances: a TemplateShapes), named after it: each group an instance of its template (a shared part:
     the component's shape in template coordinates, on the full template's nodes, with their constant properties),
     placed by its transform, owned by its group's vertex (an entity of the reduction's location); its vector the kept
@@ -925,7 +925,7 @@ def _instance_sets(data_structure, components, entity_sets: list, scale_of: dict
     the Plant vids whose groups are drawn (None: all). *variables*: a variables filter (filter_frame's), the
     templates' node columns kept by it as the node set's (their id and label always).
     """
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     reduction = _reduction_of(data_structure)
     mtg = data_structure.structure
     groups = reduction.reduced_groups(data_structure)
@@ -974,7 +974,7 @@ def _instance_sets(data_structure, components, entity_sets: list, scale_of: dict
                 lambda: _template_part(full, shapes.shapes[shape_key], node_set, component_name, translator, mtg,
                                        metadata, standard_names, kept))
         columns = {"id": shapes.owners.copy(), "owner": shapes.owners.copy(), "template": template_index,
-                   "transform": encoding3d.column_major(shapes.transforms)}
+                   "transform": ecobox.column_major(shapes.transforms)}
         vectors, derived = {}, []
         for item in terms:
             row_of = dict(zip(item.owner.tolist(), range(item.owner.size)))
@@ -990,24 +990,24 @@ def _instance_sets(data_structure, components, entity_sets: list, scale_of: dict
             weights[found] = item.weights[rows[found]]
             unknown_column = extras["variables"].get(item.unknown, {}).get("column", item.unknown)
             vector = f"{unknown_column}_kept"
-            vectors[vector] = encoding3d.Ragged.of([item.inputs[row] if row >= 0 else np.zeros(0)
+            vectors[vector] = ecobox.Ragged.of([item.inputs[row] if row >= 0 else np.zeros(0)
                                                     for row in rows.tolist()])
-            derived.append(encoding3d.DerivedField(
+            derived.append(ecobox.DerivedField(
                 unknown_column, entity_set=node_set, input=vector, operators=operators, weights=weights,
                 variable=_variable(item.unknown, metadata.get(item.unknown, {}), standard_names, derived=True)))
-        out.append(encoding3d.InstanceSet(component_name, owners=owner_scale, parts=parts, columns=columns,
+        out.append(ecobox.InstanceSet(component_name, owners=owner_scale, parts=parts, columns=columns,
                                           vectors=vectors, derived=derived))
     return out
 
 
 def _template_part(full, shape, node_set: str, mesh_name: str, translator: dict, mtg, metadata: dict = None,
                    standard_names: dict = None, kept=None):
-    """The encoding3d Template of a reduced group's full template *full* drawn by *shape* (Triangles in template
+    """The EcoBox Template of a reduced group's full template *full* drawn by *shape* (Triangles in template
     coordinates, each triangle's owner a full template row): its entity set *node_set*, the template's nodes (its
     Compartments, ascending: the derived fields' rows), ids their template rows, with their constant properties
     (label names, numbers, text; *kept*: those named only, None: all); its mesh *mesh_name*, the vertices shared by
     its triangles."""
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     rows = np.flatnonzero(full.scale == mtg.scales.Compartment)
     position = np.searchsorted(rows, shape.owner).clip(0, max(rows.size - 1, 0))
     if not rows.size or (rows[position] != shape.owner).any():
@@ -1039,19 +1039,19 @@ def _template_part(full, shape, node_set: str, mesh_name: str, translator: dict,
     positions = shape.vertices.reshape(-1, 3)
     feature_rows = {node_set: np.repeat(position, 3).astype(np.int64)}
     positions, feature_rows, indices = _shared_vertices(positions, feature_rows)
-    nodes = encoding3d.EntitySet(node_set, columns=columns)
+    nodes = ecobox.EntitySet(node_set, columns=columns)
     _declare(nodes, metadata or {}, standard_names or {}, set())
-    return encoding3d.Template(entity_sets=[nodes],
-                               meshes=[encoding3d.Mesh(mesh_name, positions=positions, feature_rows=feature_rows,
+    return ecobox.Template(entity_sets=[nodes],
+                               meshes=[ecobox.Mesh(mesh_name, positions=positions, feature_rows=feature_rows,
                                                        indices=indices)])
 
 
 def _operator_part(archetype):
-    """The encoding3d Operator of *archetype*'s recovery (Archetype.recovery_operator): dense, or its sparse system solved by
+    """The EcoBox Operator of *archetype*'s recovery (Archetype.recovery_operator): dense, or its sparse system solved by
     the reader."""
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     found = archetype.recovery_operator()
-    return encoding3d.Operator.dense(found[1]) if found[0] == "dense" else encoding3d.Operator.solve(found[1],
+    return ecobox.Operator.dense(found[1]) if found[0] == "dense" else ecobox.Operator.solve(found[1],
                                                                                                     found[2])
 
 
@@ -1087,7 +1087,7 @@ def _scalar_table(data_structure, extras: dict):
         columns[name] = np.asarray(values).reshape((1,) + np.shape(values))
         extras["variables"][name] = dict(_json_meta(data_structure._variable_meta().get(name, {})), location="scalar",
                                          **({"encoding": encoding} if encoding else {}))
-    return _encoding3d().Table("scalars", columns=columns) if columns else None
+    return _ecobox().Table("scalars", columns=columns) if columns else None
 
 
 def _anchor_and_empty_properties(mtg, anchors: set) -> dict:
@@ -1165,7 +1165,7 @@ def _mesh_of(data_structure, entity_sets: list, scale_of: dict, names: dict, nam
     an anatomy-mode plant's SubOrgans), each vertex with the rows of its owner and of its owner's containing
     entities; *shared*: the vertices of equal position and rows written once, the triangles by their indices (a
     display shape's polygons: about a third of the vertices)."""
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     sets = {entity_set.name: entity_set for entity_set in entity_sets}
     node_ids = np.asarray(data_structure.entity_ids("node"), dtype=np.int64)
     owners = np.repeat(triangles.owner, 3)
@@ -1199,9 +1199,9 @@ def _mesh_of(data_structure, entity_sets: list, scale_of: dict, names: dict, nam
             feature_rows[set_name][shown] = rows[inverse]
     positions = triangles.vertices.reshape(-1, 3)
     if not shared:
-        return encoding3d.Mesh(name, positions=positions, feature_rows=feature_rows)
+        return ecobox.Mesh(name, positions=positions, feature_rows=feature_rows)
     positions, feature_rows, indices = _shared_vertices(positions, feature_rows)
-    return encoding3d.Mesh(name, positions=positions, feature_rows=feature_rows, indices=indices)
+    return ecobox.Mesh(name, positions=positions, feature_rows=feature_rows, indices=indices)
 
 
 def _shared_vertices(positions: np.ndarray, feature_rows: dict) -> tuple:
@@ -1252,7 +1252,7 @@ def _rows_up(sets: dict, ids: np.ndarray, set_names: list) -> dict:
 # ── Grids → data structures ────────────────────────────────────────────────
 
 def _grid_data_structure(identifier: str, data_structure, metadata: dict, standard_names: dict):
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     adaptive = isinstance(data_structure, AdaptiveGridDataStructure)
     extras = {"format": FRAME_FORMAT, "class": type(data_structure).__name__, "construction": data_structure._construction(),
               "variables": {}, "aliases": data_structure.aliases()}
@@ -1278,18 +1278,18 @@ def _grid_data_structure(identifier: str, data_structure, metadata: dict, standa
             target[column] = values
             extras["variables"][name] = dict(_json_meta(data_structure._variable_meta().get(name, {})), location=location,
                                              **({"column": column} if column != name else {}))
-    cell_set = encoding3d.EntitySet("cell", columns=cells)
-    face_relation = encoding3d.Relation("face", columns=faces, source_set="cell", target_set="cell")
-    scalar_table = encoding3d.Table("scalars", columns=scalars) if scalars else None
+    cell_set = ecobox.EntitySet("cell", columns=cells)
+    face_relation = ecobox.Relation("face", columns=faces, source_set="cell", target_set="cell")
+    scalar_table = ecobox.Table("scalars", columns=scalars) if scalars else None
     derived = set(data_structure.derived())
     for table in [cell_set, face_relation] + ([scalar_table] if scalar_table is not None else []):
         _declare(table, metadata, standard_names, derived)
     construction = data_structure._construction()
-    grid = encoding3d.Grid(kind="adaptive" if adaptive else "regular", shape=tuple(construction["shape"]),
+    grid = ecobox.Grid(kind="adaptive" if adaptive else "regular", shape=tuple(construction["shape"]),
                         origin=tuple(construction["origin"]), spacing=tuple(construction["spacing"]),
                         axes=tuple(data_structure.axes), periodic=tuple(bool(p) for p in construction["periodic"]),
                         z_up=False, max_level=int(construction.get("max_level", 0)), cells="cell")
-    return encoding3d.DataStructure(identifier, kind="adaptive_grid" if adaptive else "regular_grid",
+    return ecobox.DataStructure(identifier, kind="adaptive_grid" if adaptive else "regular_grid",
                                  entity_sets=[cell_set], relations=[face_relation] if edges.size else [],
                                  scalars=scalar_table, grid=grid, platform=PLATFORM, model=type(data_structure).__name__,
                                  extras={EXTRAS: extras})
@@ -1302,7 +1302,7 @@ def to_frame(data_structures: dict, components: dict = None, mappings: dict = No
              scales=None, entities=None, variables=None, plant_names: dict = None, display_meshes: bool = True,
              display_plants=None, display: str = "instances", fold=None):
     """
-    The encoding3d frame of *data_structures* ({id: DataStructure}; ids are identifiers), their variables declared
+    The EcoBox frame of *data_structures* ({id: DataStructure}; ids are identifiers), their variables declared
     by *components* ({id: [components]}), with *mappings* ({name: (CrossMapping, source id, target id)}), at *time*
     (in *time_unit*: "s", "min", "h", "d" or its number of seconds, as as_forcing's) and *step*. *geometry*: the
     MPGDataStructures' triangles as meshes; *display_meshes*: with them, the components' display_triangles() (shapes
@@ -1311,11 +1311,11 @@ def to_frame(data_structures: dict, components: dict = None, mappings: dict = No
     DataStructure (None: all; the others' reduced sections' interiors not recovered). *display*: how the display
     shapes draw the groups of a DataStructure's Reduction (any reduction, at any location):
 
-      "instances"   (default) each reduced group an instance of its full template (an encoding3d instance set per
+      "instances"   (default) each reduced group an instance of its full template (an EcoBox instance set per
                     component giving display_instances: the template's shape and nodes once, a shared part; per
                     group its transform, owner, kept values; the unknown on the template's nodes a derived field,
                     its archetypes' recovery operators shared parts too, rebuilt by the reader for the instances it
-                    selects: encoding3d.evaluate, ParaView's Select at scale); a DataStructure without such a
+                    selects: ecobox.evaluate, ParaView's Select at scale); a DataStructure without such a
                     component draws its groups as with "full"
       "full"        the groups drawn whole in the display mesh, their interiors recovered as display rows
                     (metafspm_display_only): every value in the frame, the largest
@@ -1328,16 +1328,16 @@ def to_frame(data_structures: dict, components: dict = None, mappings: dict = No
 
     For logging, *scales*, *entities* and *variables* filter what is written (see filter_frame), each a value for
     every DataStructure or a {id: value} dict; *plant_names*: {id: {plant name: Plant vid}}, to give *entities* by
-    plant name. A filtered frame is a valid encoding3d file, but from_frame does not rebuild it.
+    plant name. A filtered frame is a valid EcoBox file, but from_frame does not rebuild it.
     """
     if display not in DISPLAYS:
         raise ValueError(f"display: one of {DISPLAYS}, got {display!r}")
-    encoding3d = _encoding3d()
-    from openalea.encoding3d import vocabulary
+    ecobox = _ecobox()
+    from openalea.ecobox import vocabulary
     names = dict(vocabulary.platform_names("metafspm"), **(standard_names or {}))
     names = {key: value for key, value in names.items() if value}
     from openalea.metafspm.coupling.durations import duration, label
-    frame = encoding3d.Frame(time=float(time), time_unit=label(duration(time_unit, "time_unit")), step=int(step),
+    frame = ecobox.Frame(time=float(time), time_unit=label(duration(time_unit, "time_unit")), step=int(step),
                           writer={"platform": PLATFORM, "version": _platform_version()},
                           vocabulary_version=vocabulary.version())
     if variables is not None:
@@ -1362,7 +1362,7 @@ def to_frame(data_structures: dict, components: dict = None, mappings: dict = No
         source_set = frame.data_structure(source)
         source_name = (source_set.entity_sets[0].name if not isinstance(source_ds, MPGDataStructure)
                        else _scale_names(source_ds.structure)[_location_scales(source_ds)["node"]])
-        frame.mappings.append(encoding3d.Mapping(
+        frame.mappings.append(ecobox.Mapping(
             name, source=(source, source_name), target=(target, "cell"), method=getattr(mapping, "method", None),
             columns={"source": np.asarray(source_ds.entity_ids("node"), dtype=np.int64)[rows],
                      "target": np.asarray(target_ds.entity_ids("cell"), dtype=np.int64)[cells],
@@ -1396,7 +1396,7 @@ def fold_frame(frame, pattern, identifiers=None):
     its placement. Of the graph data structures *identifiers* (None: every one); the frame marked as folded
     (from_frame does not rebuild it: the ends are no longer the plants').
     """
-    from openalea.encoding3d import views
+    from openalea.ecobox import views
     pattern = tuple((float(low), float(high)) for low, high in pattern)
     for data_structure in frame.data_structures:
         if data_structure.kind != "graph" or (identifiers is not None and data_structure.id not in identifiers):
@@ -1497,15 +1497,15 @@ def _scene_pattern(scene):
 
 def export_frame(path: str, data_structures: dict, **options) -> None:
     """Write to_frame(data_structures, \\*\\*options) to the .glb file *path*."""
-    _encoding3d().write(path, to_frame(data_structures, **options))
+    _ecobox().write(path, to_frame(data_structures, **options))
 
 
 def export_scene(path: str, scene, **options) -> None:
     """Write scene_to_frame(scene, \\*\\*options) to the .glb file *path*."""
-    _encoding3d().write(path, scene_to_frame(scene, **options))
+    _ecobox().write(path, scene_to_frame(scene, **options))
 
 
-# ── Views (encoding3d §8.1: the layers ParaView shows) ─────────────────────────
+# ── Views (EcoBox §8.1: the layers ParaView shows) ─────────────────────────
 
 ROOT_LABELS = ("RootSegment", "RootApex")                       # the vocabulary's root SubOrgan labels
 SHOOT_LABELS = ("LeafElement", "StemElement", "HiddenElement")  # its shoot ones
@@ -1551,7 +1551,7 @@ def _draws_triangles(data_structure) -> bool:
 def _plant_layers(data_structure, metafspm_data_structure, declared: dict) -> list:
     """A population's default layers: its shoot mesh coloured by an Organ variable, its root segments as tubes on
     radius coloured by a SubOrgan variable, each component's display mesh (e.g. sections) hidden."""
-    from openalea.encoding3d import views
+    from openalea.ecobox import views
     sets = {entity_set.name: entity_set for entity_set in data_structure.entity_sets}
     elements = sets.get("SubOrgan")
     if elements is None:
@@ -1603,7 +1603,7 @@ def _plant_layers(data_structure, metafspm_data_structure, declared: dict) -> li
 
 def default_views(scene, frame=None) -> dict:
     """
-    The default views of a Scene's frames (encoding3d's views.json, §8.1), one configuration "default":
+    The default views of a Scene's frames (EcoBox's views.json, §8.1), one configuration "default":
 
     - per population: "<population> shoot", its mesh (the geometry provider's triangles) where the SubOrgans are shoot
       elements, coloured by the first Organ variable its components declare (a state variable not a descriptor, else
@@ -1637,14 +1637,14 @@ def default_views(scene, frame=None) -> dict:
             layers.append({"name": data_structure.id, "source": {"data_structure": data_structure.id, "kind": "grid"},
                            "color_by": {"entity_set": cells.name, "variable": variable} if variable else None,
                            "colormap": GRID_COLORMAP, "opacity": 0.3})
-    return {"encoding3d_views": 1, "active": "default", "configurations": {"default": {"layers": layers}}}
+    return {"ecobox_views": 1, "active": "default", "configurations": {"default": {"layers": layers}}}
 
 
 def write_views(path: str, views: dict) -> None:
-    """Write *views* (encoding3d's views.json, §8.1) to *path*, checked against encoding3d's schema."""
-    _encoding3d()
-    from openalea.encoding3d import views as encoding3d_views
-    encoding3d_views.write_views(path, views)
+    """Write *views* (EcoBox's views.json, §8.1) to *path*, checked against EcoBox's schema."""
+    _ecobox()
+    from openalea.ecobox import views as ecobox_views
+    ecobox_views.write_views(path, views)
 
 
 # ── Logging: filtered frames ────────────────────────────────────────────────
@@ -1670,7 +1670,7 @@ def filter_frame(frame, scales=None, entities=None, variables=None, plant_names:
                   name, without "*": unfiltered), e.g. {"Compartment": ["psi", "tissue"], "SubOrgan": ["radius"],
                   "*": []}; to to_frame and scene_to_frame, names may be "recorded" (as a whole or a table's): the
                   variables the declarations record (their record=: state variables and inputs, not parameters,
-                  settings or a grid's geometric descriptors; unrecorded()), an Excluding here. A filtered table always keeps its structure (encoding3d's reserved columns: ids, labels,
+                  settings or a grid's geometric descriptors; unrecorded()), an Excluding here. A filtered table always keeps its structure (EcoBox's reserved columns: ids, labels,
                   complex and parent links, edge types, a relation's ends, a grid cell's level and index), its
                   segment ends and the display rows' marker (metafspm_display_only, e.g. a reduced section's
                   interiors); metafspm's own links (metafspm_complex, ...: from_frame's) only when named. The
@@ -1679,7 +1679,7 @@ def filter_frame(frame, scales=None, entities=None, variables=None, plant_names:
 
     Parents outside what is kept become none, relations and mappings keep the pairs whose ends are kept, meshes the
     triangles of kept entities, instance sets (display="instances") the instances of kept owners (none when their
-    owners' scale is dropped). The result is a valid encoding3d frame, marked as filtered: from_frame does not rebuild it.
+    owners' scale is dropped). The result is a valid EcoBox frame, marked as filtered: from_frame does not rebuild it.
     filtered_view_columns checks views against a variables filter.
     """
     for data_structure in frame.data_structures:
@@ -1728,10 +1728,10 @@ def _table_variables(wanted, table: str):
 
 
 def view_columns(views: dict) -> dict:
-    """{data structure id: {table: columns}} that *views* (encoding3d's views.json) select, colour or size tubes
+    """{data structure id: {table: columns}} that *views* (EcoBox's views.json) select, colour or size tubes
     by: the columns a frame keeps whatever its variables filter (with_view_columns)."""
-    from openalea.encoding3d import model
-    from openalea.encoding3d.views import SEGMENT_ENDS
+    from openalea.ecobox import model
+    from openalea.ecobox.views import SEGMENT_ENDS
     structure = set(model.RESERVED["entity_set"]) | {DISPLAY_ONLY} | {name for pair in SEGMENT_ENDS for name in pair}
     found = {}
     for content in (views or {}).get("configurations", {}).values():
@@ -1775,7 +1775,7 @@ def with_view_columns(variables, views: dict, identifiers):
 
 def _always_kept(table) -> set:
     """The columns a variables filter keeps in *table*: its structure, its segment ends, the display rows' marker."""
-    from openalea.encoding3d import views
+    from openalea.ecobox import views
     kept = set(table.reserved) | {DISPLAY_ONLY}
     if table.table_kind == "entity_set":
         kept.update(views.segment_columns(table))
@@ -1783,11 +1783,11 @@ def _always_kept(table) -> set:
 
 
 def filtered_view_columns(views: dict, variables) -> list:
-    """The columns *views* (encoding3d's views.json) select, colour or size tubes by that a variables filter (a
+    """The columns *views* (EcoBox's views.json) select, colour or size tubes by that a variables filter (a
     value for every data structure, or a {data structure id: value} dict, as filter_frame's) drops, as
     "configuration/layer: data structure/entity set/column" lines ([]: none)."""
-    from openalea.encoding3d import model
-    from openalea.encoding3d.views import SEGMENT_ENDS
+    from openalea.ecobox import model
+    from openalea.ecobox.views import SEGMENT_ENDS
     structure = set(model.RESERVED["entity_set"]) | {DISPLAY_ONLY} | {name for pair in SEGMENT_ENDS for name in pair}
     dropped = []
     for configuration, content in views.get("configurations", {}).items():
@@ -1872,7 +1872,7 @@ def _select_instances(instance_set, keep: np.ndarray) -> None:
 
 def _mesh_rows(mesh, old_rows: dict):
     """*mesh* with the triangles of the kept entities, its feature rows renumbered (None: no triangle left)."""
-    encoding3d = _encoding3d()
+    ecobox = _ecobox()
     renumber = {}
     for name, rows in old_rows.items():
         if name in mesh.feature_rows:
@@ -1891,7 +1891,7 @@ def _mesh_rows(mesh, old_rows: dict):
         used, indices = np.unique(triangles[kept_triangles], return_inverse=True)
         rows = {name: np.where(values[used] >= 0, renumber[name][np.maximum(values[used], 0)], NO_ID)
                 if name in renumber else values[used] for name, values in mesh.feature_rows.items()}
-        return encoding3d.Mesh(mesh.name, positions=mesh.positions[used], feature_rows=rows,
+        return ecobox.Mesh(mesh.name, positions=mesh.positions[used], feature_rows=rows,
                                indices=indices.reshape(-1), display={name: values[used] for name, values in
                                                                      mesh.display.items()},
                                display_sources=dict(mesh.display_sources))
@@ -1901,7 +1901,7 @@ def _mesh_rows(mesh, old_rows: dict):
         return None
     rows = {name: np.where(values[keep] >= 0, renumber[name][np.maximum(values[keep], 0)], NO_ID)
             if name in renumber else values[keep] for name, values in mesh.feature_rows.items()}
-    return encoding3d.Mesh(mesh.name, positions=mesh.positions[keep], feature_rows=rows,
+    return ecobox.Mesh(mesh.name, positions=mesh.positions[keep], feature_rows=rows,
                         display={name: values[keep] for name, values in mesh.display.items()},
                         display_sources=dict(mesh.display_sources))
 
@@ -1998,7 +1998,7 @@ def from_frame(frame) -> dict:
 
 def import_frame(path: str) -> dict:
     """from_frame of the .glb file *path*."""
-    return from_frame(_encoding3d().read(path))
+    return from_frame(_ecobox().read(path))
 
 
 def _mpg_from(data_structure, extras: dict):
@@ -2027,7 +2027,7 @@ def _mpg_from(data_structure, extras: dict):
     labels, edge_types = [], {}
     for name, table in tables.items():
         codes = extras["label_codes"].get(name, {})
-        column = "relation" if isinstance(table, _encoding3d().Relation) else "label"
+        column = "relation" if isinstance(table, _ecobox().Relation) else "label"
         if column in table.columns:
             named = table.columns[column] != "_none"
             labels.append((table.columns["id"][named],
@@ -2059,7 +2059,7 @@ def _mpg_from(data_structure, extras: dict):
         else:
             _merge(mtg, property_name, "dict", values)
     for name, table in tables.items():
-        if isinstance(table, _encoding3d().Relation):
+        if isinstance(table, _ecobox().Relation):
             _merge_arrays(mtg, "n_id_a", [(table.columns["id"], table.columns["source"].astype(np.float64))])
             _merge_arrays(mtg, "n_id_b", [(table.columns["id"], table.columns["target"].astype(np.float64))])
     for property_name, entry in extras.get("anchor_properties", {}).items():

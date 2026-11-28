@@ -8,7 +8,7 @@ abstract: >-
   equations; components make plant models, and plant models and environment models (soil, light) make a scene that
   plants a stand, links the models' variables with unit checks and steps them in time. The scene schedules and
   solves the coupled processes (graph systems, linear and nonlinear solvers, kernels), records tables, checkpoints
-  and encoding3d frames of the whole scene. Ported models include root and shoot architectures (ArchiSimple, Adel),
+  and EcoBox frames of the whole scene. Ported models include root and shoot architectures (ArchiSimple, Adel),
   root anatomies (GRANAP), root hydraulics (MECHA), light (Caribu) and gas exchange (CNW-Grass).
 authors:
   - family-names: "Gérault"

@@ -900,7 +900,7 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
     the end of each accepted sub-step times its length, over the solved entities), the change of what is held and
     their residual, change − (inflow − outflow), the solver's tolerance for a conservative system
     (`component.conservation(reset=False)` reads it);
-  - `frames/` (encoding3d, every `frame_period`; `frames.fspm.zip` instead once packed, below) and
+  - `frames/` (EcoBox, every `frame_period`; `frames.ecobox` instead once packed, below) and
     `checkpoints/step_<n>` (every `checkpoint_period`, the last `keep_checkpoints` kept, 2 by default, 1 for the
     last only: the older one is removed once the next is written; their unchanging parts saved once in
     `checkpoints/shared`, below).
@@ -910,7 +910,7 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   `recorder.table(name)` reads any of them back. `Scene.simulate` sets the run's status; a loop of `scene.run()`
   ends with `scene.finish()` (a recording scene dropped without it warns).
 - **Provenance.** run.json's `"provenance"` records what produced the run (`openalea.metafspm.scene.provenance`):
-  python's version and, for metafspm, numpy, scipy, pandas, numba, openalea.mtg, encoding3d and every package the
+  python's version and, for metafspm, numpy, scipy, pandas, numba, openalea.mtg, EcoBox and every package the
   scene's models and components come from (each port), its version and, for a clone installed with `pip install -e`,
   its git commit and `dirty` (its tracked files modified); the start date, the coupling, the links
   (`scene.translator`), each component's `random_seed`, and the parameters (`"hash"`: every component's parameters
@@ -950,9 +950,9 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   descriptions and declared bounds. `variants(base, ranges, design="grid" | "one_at_a_time" | "sampling",
   declared=components)` builds scenarios within the declared `min_value` / `max_value`. `doc/tutorial.md` goes
   through the whole path.
-- **Exchange with other platforms.** `openalea.metafspm.io.encoding3d` writes a scene, or chosen DataStructures, as an
-  [encoding3d](https://github.com/openalea/encoding3d) frame: one glTF file that glTF viewers display. CPlantBox,
-  GroIMP and VirtualPlantLab read it only through encoding3d's adapters, first proposals tested by hand. It holds each MPG scale as a table of vertices (ids, complex, parent, edge
+- **Exchange with other platforms.** `openalea.metafspm.io.ecobox` writes a scene, or chosen DataStructures, as an
+  [ecobox](https://github.com/openalea/ecobox) frame: one glTF file that glTF viewers display. CPlantBox,
+  GroIMP and VirtualPlantLab read it only through EcoBox's adapters, first proposals tested by hand. It holds each MPG scale as a table of vertices (ids, complex, parent, edge
   type), the variables and MPG properties as columns with their declared units, kinds and standard names, the soil
   grids, the mappings and the geometry: the DataStructure's triangles, and the shapes a component draws for display
   only (`display_triangles(where=None)`, e.g. GRANAP's sections), which light models never receive.
@@ -960,7 +960,7 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   components={id: [...]})` writes a frame. `import_frame(path)` rebuilds the DataStructures: the same MPG, the
   same variables, bit for bit, from which a simulation continues as from the original. `SceneRecorder(folder,
   frame_period="1 d")` records a frame at the start and every day, in `folder/frames` with its index
-  `scene.fspm.json`, which ParaView's encoding3d reader plays as time steps. A frame is full by default: every scale,
+  `scene.ecobox.json`, which ParaView's EcoBox reader plays as time steps. A frame is full by default: every scale,
   every row, every variable (what another platform reads, and a complete log), with the triangles light models get;
   the components' display shapes (e.g. GRANAP's sections), drawings only, are a recording choice:
   `display_period="4 d"` writes them every 4 days (a multiple of `frame_period`) and in the last frame, `None` (the
@@ -969,7 +969,7 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   their meshes share their vertices (indices); their data rows (the Compartments) are in every frame either way, with the DataStructure's values
   (those of an instanced or reduced section's Compartments too, which the MPG holds as their template's).
   **A reduction's groups in those frames** (`display=` of `SceneRecorder`, `to_frame` and `scene_to_frame`):
-  - `"instances"` (the default): each reduced group an *instance* of its template (encoding3d 0.4's instance sets,
+  - `"instances"` (the default): each reduced group an *instance* of its template (EcoBox 0.4's instance sets,
     one per component giving `display_instances`, named after it; see *Drawing a reduction's groups* above). What a
     frame stores per group is small: its owner (the group's vertex, e.g. its SubOrgan), its transform, its template's
     index, its kept nodes' values of the reduced system's unknown (then 1) and its archetypes' indices and weights. What
@@ -978,11 +978,11 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
     constant properties, e.g. `tissue`, those the frame's variables filter keeps) and each archetype's recovery operator.
     The unknown on every node of the template (e.g. MECHA's `psi` on every protoplast) is a *derived field*, the
     weighted sum of the archetypes' operators applied to the kept values, which the reader rebuilds for the instances it
-    selects: `encoding3d.evaluate(frame, "psi", instances=rows)` in Python, ParaView's "encoding3d Select at scale"
+    selects: `ecobox.evaluate(frame, "psi", instances=rows)` in Python, ParaView's "EcoBox Select at scale"
     (or the reader's "Evaluate Derived Fields" for all). The values are those of `"full"` (exact: the same linear
-    recovery). The index `scene.fspm.json` lists the parts its frames use (`"parts"`); the recorder removes the parts
+    recovery). The index `scene.ecobox.json` lists the parts its frames use (`"parts"`); the recorder removes the parts
     no listed frame refers to when it starts writing frames and when a run resumes from a checkpoint (its later
-    frames dropped). `encoding3d validate frames/scene.fspm.json` checks every reference; a missing part is an error
+    frames dropped). `ecobox validate frames/scene.ecobox.json` checks every reference; a missing part is an error
     naming its key. A DataStructure whose display components have no `display_instances` is drawn as with `"full"`.
   - `"full"`: each group drawn whole in the component's display mesh: its triangles may be owned by id
     (`Triangles(vertices, owner, owner_ids)`, owner -1 and `owner_ids` the display ids of
@@ -999,16 +999,16 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   case 1 (1 plant drawn, day 3) a display frame is 0.8 MB as instances against 33 MB whole, written in 0.3 s instead
   of 3 s once its parts exist (the first frame writes them: 33 MB, then a new archetype's operator at a time); see
   `examples/use_case_1/README.md` for the day-8 and 2-plant numbers.
-  **One file to share:** `SceneRecorder(pack_at_finish=True)` packs the frames folder into `frames.fspm.zip` when
+  **One file to share:** `SceneRecorder(pack_at_finish=True)` packs the frames folder into `frames.ecobox` when
   the run finishes (`pack_compression="deflate"`, the default, about a third of the folder for instances' frames;
   `"lzma"` smaller and slower; `"stored"`; `recorder.pack()` packs it on demand). The archive is checked once
-  written (`encoding3d.check_archive`: every file of the folder a member, of the same size and CRC-32 read back,
-  and the archive valid by encoding3d's validator); only then is the folder removed. `pack_keep_folder=True` (or
+  written (`ecobox.check_archive`: every file of the folder a member, of the same size and CRC-32 read back,
+  and the archive valid by EcoBox's validator); only then is the folder removed. `pack_keep_folder=True` (or
   `recorder.pack(keep_folder=True)`) keeps it; when the check fails, nothing replaces the archive, the folder stays
-  and `encoding3d.ArchiveCheckError` is raised. A run resumed from a checkpoint (`Scene.load_checkpoint`), or going
+  and `ecobox.ArchiveCheckError` is raised. A run resumed from a checkpoint (`Scene.load_checkpoint`), or going
   on after a pack, unpacks the archive into `frames/` first, then adds its frames. From the command line:
-  `encoding3d pack FOLDER OUT.fspm.zip [--keep-folder]`, `encoding3d unpack` back. ParaView's reader and
-  `encoding3d.read_index`/`read` open the archive as the folder (`frames.fspm.zip/frame_000024.glb`).
+  `ecobox pack FOLDER OUT.ecobox [--keep-folder]`, `ecobox unpack` back. ParaView's reader and
+  `ecobox.read_index`/`read` open the archive as the folder (`frames.ecobox/frame_000024.glb`).
   **Frames written in the background:** `SceneRecorder(frame_writing="background")`, the default, builds each frame
   in the step's thread (`scene_to_frame`), then hands a snapshot of it (its arrays copied: nothing the next steps
   change) to one writer thread, which writes the GLB file and the frames' index while the next steps run. A frame
@@ -1033,21 +1033,21 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   own links (`metafspm_complex` ..., for `import_frame`) only when named. The filter names the data only: the
   recorder keeps besides what the frames' views select, colour and size their tubes by (your views, or the default
   views, those of the unfiltered frame, read at the first frame: `SceneRecorder.frame_variables(scene, views)`,
-  `io.encoding3d.with_view_columns`; `filtered_view_columns(views, variables)` lists what a filter alone would drop).
+  `io.ecobox.with_view_columns`; `filtered_view_columns(views, variables)` lists what a filter alone would drop).
   `variables="recorded"` (as a whole, or as a table's value) keeps the variables the declarations record: each
   declaration's `record=` (`state_variable(..., record=False)` for an intermediate of no use to look at), by default
   the state variables and inputs, not the parameters, settings or a grid's geometric descriptors
-  (`io.encoding3d.unrecorded`). A filtered frame is a smaller, valid encoding3d file, for outputs only:
+  (`io.ecobox.unrecorded`). A filtered frame is a smaller, valid EcoBox file, for outputs only:
   `import_frame` refuses to rebuild it.
-  **Folded for display:** `frame_options={"fold": True}` (`scene_to_frame(fold=True)`, `io.encoding3d.fold_frame`)
+  **Folded for display:** `frame_options={"fold": True}` (`scene_to_frame(fold=True)`, `io.ecobox.fold_frame`)
   draws the plants folded into the scene's periodic pattern (`(0, x_range) × (0, y_range)`, where its light and its
   soil repeat): each mesh triangle, segment (the roots' tubes) and instance moved by the whole periods that bring its
   centre into the pattern, so that a leaf or a root beyond the stand is drawn where the periodic scene has it. A
-  folded frame is for display only (its ends are no longer the plants'): `import_frame` refuses it. It uses `openalea.encoding3d`, a
-  dependency of metafspm (in development, installed from the encoding3d clone).
+  folded frame is for display only (its ends are no longer the plants'): `import_frame` refuses it. It uses `openalea.ecobox`, a
+  dependency of metafspm (in development, installed from the EcoBox clone).
 - **Frames ready to look at.** `SceneRecorder(folder, frame_period="1 d", frame_views="default")` also writes
-  `frames/views.json` at the first frame: encoding3d's views, the layers ParaView's encoding3d reader shows, one block each,
-  instead of one block per DataStructure. The default layers (`io.encoding3d.default_views(scene)`) are, per population,
+  `frames/views.json` at the first frame: EcoBox's views, the layers ParaView's EcoBox reader shows, one block each,
+  instead of one block per DataStructure. The default layers (`io.ecobox.default_views(scene)`) are, per population,
   its shoot mesh (where its SubOrgans are shoot elements) coloured by the first Organ variable its components declare
   (a state variable that is not a descriptor, else an input), its root segments as tubes on `radius` coloured by the
   first such SubOrgan variable, each component's display shapes (e.g. sections, in the first frame with
@@ -1055,20 +1055,20 @@ time (an event's, a planting time) is a duration since time 0 or a date (`"2026-
   instances) hidden, coloured by its derived field (the reduced system's unknown, `SECTIONS_COLORMAP`, "Blue Orange
   (divergent)": its colours appear once the instances are selected at a scale or evaluated); per environment model, its grid's cells coloured by its first cell variable, at opacity
   0.3. Each part has its own colour map (ParaView presets: the shoot `SHOOT_COLORMAP`, "Cool to Warm"; the roots
-  `ROOTS_COLORMAP`, "Inferno (matplotlib)"; the grids `GRID_COLORMAP`, "Viridis (matplotlib)", in `io.encoding3d`). A part missing from the first frame (a shoot that appears later) gets no default layer. `frame_views=` also
+  `ROOTS_COLORMAP`, "Inferno (matplotlib)"; the grids `GRID_COLORMAP`, "Viridis (matplotlib)", in `io.ecobox`). A part missing from the first frame (a shoot that appears later) gets no default layer. `frame_views=` also
   takes your own views, a dict or the path of a views file (e.g. one saved from ParaView): each name a layer gives
   (data structure, mesh, entity set, variable) is checked against the first frame, with a warning for each one it
   lacks; a layer is empty in the frames that lack what it shows. `write_views(path, views)` writes views, checked
-  against encoding3d's schema. In ParaView, encoding3d's plugin (`paraview/plugin_encoding3d.py`, no macros) draws
+  against EcoBox's schema. In ParaView, EcoBox's plugin (`paraview/plugin_ecobox.py`, no macros) draws
   the default configuration at Apply, each layer with its own colour map and opacity (the soil translucent), edited
   layer by layer in View → MultiBlock Inspector and saved back with the reader's "Save Views" button; its filter
   "Select at scale" grows a picked element to its plant, axis, organ or segment with everything it contains (a
   segment's section shown even when the sections' layer is hidden), isolated in the view or in a panel of its own
-  (encoding3d's `paraview/README.md`, the how-to). On a frame whose reduced groups are instances, Select at scale
+  (EcoBox's `paraview/README.md`, the how-to). On a frame whose reduced groups are instances, Select at scale
   also rebuilds the derived fields of the instances it picks (e.g. a segment's section coloured by `psi` on every
-  cell), from the frame's parts, without evaluating the others; `pvbatch encoding3d/paraview/check_in_paraview.py
+  cell), from the frame's parts, without evaluating the others; `pvbatch ecobox/paraview/check_in_paraview.py
   --instances` checks the plugin by hand.
-- **Running with another platform's model.** In an encoding3d coupling session (encoding3d's coordinator, `encoding3d
+- **Running with another platform's model.** In an EcoBox coupling session (EcoBox's coordinator, `ecobox
   couple`, runs models of several platforms step by step), `openalea.metafspm.io.coupling.RemoteComponent` stands for
   the other platform's model: a component computing nothing, whose state variables are that model's outputs and whose
   inputs are sent to it. A subclass declares them as any component does, with `rights` (per scale: `"owns"`, metafspm
@@ -1107,7 +1107,7 @@ def _root_system_conductance(self, conductance, soil_conductance, collar_conditi
 ```
 
 - **`upscaling(of=, law=, protocol=, references=)`** is metadata (`law`: `"sum"`, `"mean"`, `"weighted_mean"`,
-  `"series"` or `"network"`). `declarations()` lists it (column `upscaling`), the encoding3d frames carry it.
+  `"series"` or `"network"`). `declarations()` lists it (column `upscaling`), the EcoBox frames carry it.
 - **`solve.network.equivalent_conductance(view, edge_conductance, sources, sinks, source_conductance=)`**: the
   conductance of a network between two node sets at a unit potential difference, and each source's inflow (one
   sparse solve; Robin sources with `source_conductance`). It has no physics: the model chooses the protocol.

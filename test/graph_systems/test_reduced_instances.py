@@ -1,12 +1,12 @@
 """
-A reduction's groups drawn as instances of their templates (io.encoding3d's display="instances", the default): not
+A reduction's groups drawn as instances of their templates (io.ecobox's display="instances", the default): not
 anatomy-specific. A toy plant whose segments each hold a small network (no Layer, no Cell: two pipe nodes joined
 across segments, an interior ladder, a soil node and two probe nodes merged into one) is reduced, its kinds by the
 segment's length in classes (Relative: a segment between two classes the blend of their kinds). A display component
 draws each node as a triangle: display_triangles in the scene's coordinates, display_instances once per template in
 the template's own coordinates with a 4×4 per segment. The frame writes one instance set: the template (a shared
 part), each kind's recovery operator (a shared part, dense or its sparse system), per segment its transform and its
-kept values; encoding3d.evaluate rebuilds the unknown on every node of the segments asked, equal to
+kept values; ecobox.evaluate rebuilds the unknown on every node of the segments asked, equal to
 Reduction.recover_interiors' (the kept nodes their own values, a merged member its node's).
 """
 from dataclasses import dataclass
@@ -16,14 +16,14 @@ import numpy as np
 import pytest
 from scipy.sparse import diags
 
-from openalea import encoding3d
-from openalea.encoding3d.validate import validate_bytes, validate_file
+from openalea import ecobox
+from openalea.ecobox.validate import validate_bytes, validate_file
 
 from openalea.metafspm.coupling.component import FunctionalComponent, StructuralComponent, parameter, state_variable
 from openalea.metafspm.coupling.composite_wrapper import CompositeModel
 from openalea.metafspm.coupling.geometry import TemplateShapes, Triangles  # noqa: F401
 from openalea.metafspm.data_structure.configs import PropsConfig, ScalesConfig as scales
-from openalea.metafspm.io.encoding3d import DISPLAY_ONLY, default_views, filter_frame, from_frame, to_frame
+from openalea.metafspm.io.ecobox import DISPLAY_ONLY, default_views, filter_frame, from_frame, to_frame
 from openalea.metafspm.scene.population import Planting, planting, population_data_structure
 from openalea.metafspm.solve import reduction as reduction_module
 from openalea.metafspm.solve.decorator import boundary_set, graph_jacobian, graph_system, node_balance
@@ -294,8 +294,8 @@ def test_the_groups_are_instances_whose_derived_field_is_the_recovery(solved):
     assert sections.owners == "SubOrgan"
     np.testing.assert_array_equal(sections.columns["owner"], data_structure.entity_ids("SubOrgan"))
     assert DISPLAY_ONLY not in plants.entity_set("Compartment").columns       # no interior rows: the instances
-    templates = [part for part in sections.parts if isinstance(part, encoding3d.Template)]
-    operators = [part for part in sections.parts if isinstance(part, encoding3d.Operator)]
+    templates = [part for part in sections.parts if isinstance(part, ecobox.Template)]
+    operators = [part for part in sections.parts if isinstance(part, ecobox.Operator)]
     assert len(templates) == 1                                       # one template, shared by every segment
     field = sections.derived_field("water_potential")
     assert field.entity_set == "Compartment" and field.input == "water_potential_kept"
@@ -305,7 +305,7 @@ def test_the_groups_are_instances_whose_derived_field_is_the_recovery(solved):
     np.testing.assert_allclose(field.weights.sum(axis=1), 1.)
     assert len(operators) == len(np.unique(field.operators[field.operators >= 0]))   # each kind once
     expected = _expected(data_structure)
-    evaluated = encoding3d.evaluate(frame, "water_potential")
+    evaluated = ecobox.evaluate(frame, "water_potential")
     for owner, values in zip(sections.columns["owner"].tolist(), evaluated):
         np.testing.assert_allclose(values, expected[owner], rtol=1e-12, atol=1e-14)
     # the template's nodes: their rows' constant properties (label names, compartment type, port)
@@ -314,7 +314,7 @@ def test_the_groups_are_instances_whose_derived_field_is_the_recovery(solved):
     np.testing.assert_array_equal(nodes["id"], np.flatnonzero(template.scale == scales.Compartment))
     assert set(nodes["label"].tolist()) == {"Symplastic", "Apoplastic"}
     np.testing.assert_array_equal(nodes["compartment_type"], [compartment_type for _, compartment_type, _, _ in NODES])
-    assert validate_bytes(encoding3d.to_bytes(frame, embed_parts=True)).ok
+    assert validate_bytes(ecobox.to_bytes(frame, embed_parts=True)).ok
 
 
 def test_a_merged_member_has_its_node_s_value_and_the_kept_nodes_their_own(solved):
@@ -325,7 +325,7 @@ def test_a_merged_member_has_its_node_s_value_and_the_kept_nodes_their_own(solve
     m0, m1 = (int(np.searchsorted(compartments, rows[name])) for name in ("m0", "m1"))
     values = np.asarray(data_structure.get("water_potential"))
     owner = np.asarray(data_structure.owner("SubOrgan"))
-    for position, field in enumerate(encoding3d.evaluate(frame, "water_potential")):
+    for position, field in enumerate(ecobox.evaluate(frame, "water_potential")):
         assert field[m0] == field[m1]                                   # m1 merged into m0
         assert np.isin(values[owner == position], field).all()          # the kept nodes' own values
 
@@ -333,7 +333,7 @@ def test_a_merged_member_has_its_node_s_value_and_the_kept_nodes_their_own(solve
 def test_placed_instances_draw_what_display_triangles_draws(solved):
     data_structure, instance = solved
     frame = _frame(data_structure, instance)
-    placed = encoding3d.placed_meshes(frame, "plants", "NetworkDrawer")
+    placed = ecobox.placed_meshes(frame, "plants", "NetworkDrawer")
     whole = NetworkDrawer(data_structure=data_structure).display_triangles()
     drawn = NetworkDrawer(data_structure=data_structure).display_instances(data_structure.entity_ids("SubOrgan")).placed()
     np.testing.assert_allclose(np.sort(drawn.vertices.reshape(-1)), np.sort(whole.vertices.reshape(-1)))
@@ -365,9 +365,9 @@ def test_an_instances_frame_is_rebuilt_and_filtered(solved):
     assert kept.columns["owner"].tolist() == [segment]
     assert kept.derived_field("water_potential").operators.shape[0] == 1 and len(kept.vectors["water_potential_kept"]) == 1
     frame = _frame(data_structure, instance)
-    expected = encoding3d.evaluate(frame, "water_potential")[2]
+    expected = ecobox.evaluate(frame, "water_potential")[2]
     filtered = filter_frame(_frame(data_structure, instance), entities=[segment])
-    np.testing.assert_allclose(encoding3d.evaluate(filtered, "water_potential")[0], expected)
+    np.testing.assert_allclose(ecobox.evaluate(filtered, "water_potential")[0], expected)
     dropped = filter_frame(_frame(data_structure, instance), scales=["Plant", "Axis"]).data_structures[0]
     assert not dropped.instance_sets                                   # their owners' scale dropped
 
@@ -376,48 +376,48 @@ def test_the_sparse_system_gives_the_dense_operator(solved, monkeypatch):
     """Above DISPLAY_DENSE_MAX a kind keeps no dense recovery: its operator is its sparse system, solved by the
     reader, the same field."""
     data_structure, instance = solved
-    dense = encoding3d.evaluate(_frame(data_structure, instance), "water_potential")
+    dense = ecobox.evaluate(_frame(data_structure, instance), "water_potential")
     monkeypatch.setattr(reduction_module, "DISPLAY_DENSE_MAX", 0)
     population = _solved()
     frame = _frame(population.data_structure, population.instance)
     operators = [part for part in frame.data_structures[0].instance_set("NetworkDrawer").parts
-                 if isinstance(part, encoding3d.Operator)]
+                 if isinstance(part, ecobox.Operator)]
     assert {operator.format for operator in operators} == {"solve"}
-    for left, right in zip(encoding3d.evaluate(frame, "water_potential"), dense):
+    for left, right in zip(ecobox.evaluate(frame, "water_potential"), dense):
         np.testing.assert_allclose(left, right, rtol=1e-12, atol=1e-14)
 
 
 def test_parts_are_written_once_and_the_views_declare_the_instances(solved, tmp_path):
     data_structure, instance = solved
     first, second = str(tmp_path / "frame_000000.glb"), str(tmp_path / "frame_000001.glb")
-    keys = encoding3d.write(first, _frame(data_structure, instance, time_unit="s"))
+    keys = ecobox.write(first, _frame(data_structure, instance, time_unit="s"))
     parts = sorted(os.listdir(tmp_path / "parts"))
     assert parts == sorted(f"{key}.glb" for key in keys)
     times = {name: os.path.getmtime(tmp_path / "parts" / name) for name in parts}
-    assert encoding3d.write(second, _frame(data_structure, instance, time=1., step=1, time_unit="s")) == keys   # not again
+    assert ecobox.write(second, _frame(data_structure, instance, time=1., step=1, time_unit="s")) == keys   # not again
     assert {name: os.path.getmtime(tmp_path / "parts" / name) for name in parts} == times
-    encoding3d.write_index(str(tmp_path / "scene.fspm.json"), [{"time": 0., "step": 0, "file": "frame_000000.glb"},
+    ecobox.write_index(str(tmp_path / "scene.ecobox.json"), [{"time": 0., "step": 0, "file": "frame_000000.glb"},
                                                                {"time": 1., "step": 1, "file": "frame_000001.glb"}],
                            time_unit="s", parts=keys)
-    report = validate_file(str(tmp_path / "scene.fspm.json"))
+    report = validate_file(str(tmp_path / "scene.ecobox.json"))
     assert report.ok, [issue for issue in report.issues if issue.severity == "error"]
-    read = encoding3d.read(first)
-    for left, right in zip(encoding3d.evaluate(read, "water_potential"), _expected(data_structure).values()):
+    read = ecobox.read(first)
+    for left, right in zip(ecobox.evaluate(read, "water_potential"), _expected(data_structure).values()):
         np.testing.assert_allclose(left, right, rtol=1e-12, atol=1e-14)
 
 
 def test_default_views_declare_the_instanced_layer(solved):
-    from openalea.encoding3d import views
+    from openalea.ecobox import views
     data_structure, instance = solved
     frame = _frame(data_structure, instance)
     layers = {}
-    from openalea.metafspm.io.encoding3d import _plant_layers, _declarations
+    from openalea.metafspm.io.ecobox import _plant_layers, _declarations
     for layer in _plant_layers(frame.data_structures[0], data_structure, _declarations(instance.components)):
         layers[layer["name"]] = layer
     layer = layers["plants NetworkDrawer instances"]
     assert layer["source"] == {"data_structure": "plants", "kind": "instances", "instance_set": "NetworkDrawer"}
     assert layer["color_by"] == {"entity_set": "Compartment", "variable": "water_potential"}
-    document = {"encoding3d_views": 1, "active": "default", "configurations": {"default": {"layers": [layer]}}}
+    document = {"ecobox_views": 1, "active": "default", "configurations": {"default": {"layers": [layer]}}}
     assert views.check_views(document, frame).ok
 
 
@@ -449,13 +449,13 @@ def test_the_recorder_lists_the_parts_packs_the_frames_and_unpacks_them_on_resum
     for _ in range(2):
         scene.run()
     scene.finish()
-    frames, archive = os.path.join(out, "frames"), os.path.join(out, "frames.fspm.zip")
+    frames, archive = os.path.join(out, "frames"), os.path.join(out, "frames.ecobox")
     assert not os.path.exists(frames)                                 # packed, checked, then removed
-    index = encoding3d.read_index(archive)                            # read as the folder
+    index = ecobox.read_index(archive)                            # read as the folder
     used = set()
     for entry in index["frames"]:
-        used |= set(encoding3d.codec.frame_part_keys(entry["path"]))
-        assert encoding3d.read(entry["path"]).data_structure(scene.populations[0].name).instance_sets
+        used |= set(ecobox.codec.frame_part_keys(entry["path"]))
+        assert ecobox.read(entry["path"]).data_structure(scene.populations[0].name).instance_sets
     assert used and set(index["parts"]) == used
     with zipfile.ZipFile(archive) as opened:
         assert sorted(name for name in opened.namelist() if name.startswith("parts/")) == \
@@ -467,23 +467,23 @@ def test_the_recorder_lists_the_parts_packs_the_frames_and_unpacks_them_on_resum
     assert (recorder["display"], recorder["pack_at_finish"], recorder["pack_compression"],
             recorder["pack_keep_folder"]) == ("instances", True, "deflate", False)
     with open(os.path.join(out, "run.json")) as file:
-        assert json.load(file)["frames_archive"] == "frames.fspm.zip"
-    last = encoding3d.read(index["frames"][-1]["path"])
+        assert json.load(file)["frames_archive"] == "frames.ecobox"
+    last = ecobox.read(index["frames"][-1]["path"])
     assert [entry["step"] for entry in index["frames"]] == [0, 1, 2]
     scene.recorder.resume_at(types.SimpleNamespace(step_count=1, time=3600.))     # the folder back from the archive
-    resumed = encoding3d.read_index(os.path.join(frames, "scene.fspm.json"))
+    resumed = ecobox.read_index(os.path.join(frames, "scene.ecobox.json"))
     assert [entry["step"] for entry in resumed["frames"]] == [0, 1]
     assert not os.path.exists(os.path.join(frames, "frame_000002.glb"))  # the later frame removed with its entry
-    np.testing.assert_allclose(np.concatenate(encoding3d.evaluate(encoding3d.read(resumed["frames"][-1]["path"]),
+    np.testing.assert_allclose(np.concatenate(ecobox.evaluate(ecobox.read(resumed["frames"][-1]["path"]),
                                                                   "water_potential")),
-                               np.concatenate(encoding3d.evaluate(encoding3d.read(index["frames"][1]["path"]),
+                               np.concatenate(ecobox.evaluate(ecobox.read(index["frames"][1]["path"]),
                                                                   "water_potential")))
     assert last.step == 2
     stray = os.path.join(frames, "parts", "0" * 64 + ".glb")         # a part no frame kept refers to
     with open(stray, "wb") as file:
         file.write(b"")
     scene.recorder.resume_at(types.SimpleNamespace(step_count=1, time=3600.))
-    assert not os.path.exists(stray) and set(encoding3d.read_index(os.path.join(frames, "scene.fspm.json"))["parts"]) \
+    assert not os.path.exists(stray) and set(ecobox.read_index(os.path.join(frames, "scene.ecobox.json"))["parts"]) \
         <= used
 
 
@@ -493,15 +493,15 @@ def test_the_recorder_keeps_the_frames_folder_when_asked(tmp_path):
     scene.run()
     scene.finish()
     frames = os.path.join(out, "frames")
-    assert validate_file(os.path.join(frames, "scene.fspm.json")).ok
-    assert validate_file(os.path.join(out, "frames.fspm.zip")).ok
+    assert validate_file(os.path.join(frames, "scene.ecobox.json")).ok
+    assert validate_file(os.path.join(out, "frames.ecobox")).ok
     path = scene.recorder.pack(keep_folder=False)                     # on demand, the folder removed
     assert validate_file(path).ok and not os.path.exists(frames)
 
 
 def test_a_corrupted_archive_keeps_the_frames_folder(tmp_path, monkeypatch):
     import zipfile
-    from openalea.encoding3d import ArchiveCheckError, archive as archives
+    from openalea.ecobox import ArchiveCheckError, archive as archives
     out = str(tmp_path / "run")
     scene = _recorded_scene(out, pack_compression="stored")
     scene.run()
@@ -525,10 +525,10 @@ def test_a_corrupted_archive_keeps_the_frames_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(archives, "_write", corrupted)
     with pytest.raises(ArchiveCheckError, match="frame_000001.glb"):
         scene.recorder.pack()
-    assert not os.path.exists(os.path.join(out, "frames.fspm.zip"))
+    assert not os.path.exists(os.path.join(out, "frames.ecobox"))
     assert {name: os.path.getsize(os.path.join(frames, name)) for name in os.listdir(frames)
             if name.endswith(".glb")} == before
-    assert validate_file(os.path.join(frames, "scene.fspm.json")).ok
+    assert validate_file(os.path.join(frames, "scene.ecobox.json")).ok
 
 
 def test_the_recorder_s_display_options_are_checked(tmp_path):
@@ -547,6 +547,6 @@ def test_a_variables_filter_keeps_the_templates_columns_it_names(solved):
     data_structure, instance = solved
     frame = _frame(data_structure, instance, variables={"plants": {"Compartment": ["water_potential", "port"], "*": []}})
     sections = frame.data_structures[0].instance_set("NetworkDrawer")
-    template = next(part for part in sections.parts if isinstance(part, encoding3d.Template))
+    template = next(part for part in sections.parts if isinstance(part, ecobox.Template))
     assert set(template.entity_set("Compartment").columns) == {"id", "label", "port"}
-    assert len(encoding3d.evaluate(frame, "water_potential")) == sections.count
+    assert len(ecobox.evaluate(frame, "water_potential")) == sections.count

@@ -216,7 +216,7 @@ day (386 MB packed, `pack()` 2.3-2.9 min). The build stays in the hour's thread:
 step, both slow down (8 plants, day 12: the step 5.7 → 13.0 s, the build 3.5 → 9.2 s; the GIL), more than building
 in turn.
 
-The disk a run takes (`python run.py 3 2`, 2026-11-09): 343.6 MB at its end, of which `frames.fspm.zip` 16.3 MB
+The disk a run takes (`python run.py 3 2`, 2026-11-09): 343.6 MB at its end, of which `frames.ecobox` 16.3 MB
 (7 frames and 27 parts; the folder it replaces 45.0 MB, its parts 41.2 MB), `checkpoints/` 327.1 MB (the last
 one, `step_000072`, 8.5 MB; `shared` 318.6 MB) and the tables 0.2 MB. Before, the run kept the folder beside its
 archive and the last two checkpoints: about 45 MB and a checkpoint (8 MB at day 3, 36 MB at day 8) more. The

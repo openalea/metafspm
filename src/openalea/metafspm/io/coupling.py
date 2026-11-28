@@ -1,5 +1,5 @@
 """
-metafspm in an encoding3d coupling session (openalea.encoding3d.coupling, specification §11): another platform's model
+metafspm in an EcoBox coupling session (openalea.ecobox.coupling, specification §11): another platform's model
 as a metafspm component.
 
 A RemoteComponent computes nothing. Its state variables are the remote model's outputs, read from the session at
@@ -44,7 +44,7 @@ import numpy as np
 
 from openalea.metafspm.coupling.component import StructuralComponent
 from openalea.metafspm.data_structure.configs import PropsConfig
-from openalea.metafspm.io.encoding3d import _KINDS, _location_scales, _scale_names, to_frame, ucum_unit
+from openalea.metafspm.io.ecobox import _KINDS, _location_scales, _scale_names, to_frame, ucum_unit
 
 _EDGE_SYMBOLS = {"successor": "<", "branch": "+"}
 _NO_ID = -1
@@ -53,9 +53,9 @@ _JOINED = {}                    # id(DataStructure): the session join() opened, 
 
 def _coupling():
     try:
-        from openalea.encoding3d import coupling
+        from openalea.ecobox import coupling
     except ImportError:
-        raise ImportError("openalea.encoding3d (with its coupling) is not installed: pip install -e ../encoding3d") from None
+        raise ImportError("openalea.ecobox (with its coupling) is not installed: pip install -e ../ecobox") from None
     return coupling
 
 
@@ -67,8 +67,8 @@ class RemoteComponent(StructuralComponent):
     data_structure_id = "plant"         # the session's data structure this DataStructure is
     platform = "metafspm"
     rights = {}                         # {scale name: "owns" | "refines" | "follows"}
-    links = ()                          # the links proposed (encoding3d.coupling.Link)
-    endpoint = None                     # the session (default: the environment's ENCODING3D_ENDPOINT)
+    links = ()                          # the links proposed (ecobox.coupling.Link)
+    endpoint = None                     # the session (default: the environment's ECOBOX_ENDPOINT)
     timeout = 600.                      # seconds waited for a turn
 
     # ── what it declares ───────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ class RemoteComponent(StructuralComponent):
     @classmethod
     def _declaration(cls, set_name):
         coupling = _coupling()
-        from openalea.encoding3d import vocabulary
+        from openalea.ecobox import vocabulary
         standard_names = {key: value for key, value in vocabulary.platform_names("metafspm").items() if value}
         declaration = coupling.Declaration(cls.participant, cls.platform)
         for name, rights in cls.rights.items():
@@ -191,7 +191,7 @@ class RemoteComponent(StructuralComponent):
         return session_id - offset if offset <= session_id < offset + _coupling().ID_COUNT else None
 
     def _send(self) -> None:
-        from openalea import encoding3d as codec
+        from openalea import ecobox as codec
         data_structure = self.data_structure
         inputs = [name for name, (role, _) in self._variables().items() if role == "input_variable"]
         frame = to_frame({self.data_structure_id: data_structure}, geometry=False, variables=inputs)

@@ -127,8 +127,8 @@ per population, its nodes the Compartments of GRANAP's sections (anatomy mode).
   sections, the roots' barriers (MECHA's `Development`, by their distance from the tip: no root maturation model is
   ported), Caribu's `PlantOptics`, CNW-Grass's `GasExchange`, MECHA's `MechaHydraulics`.
 - **Its scenario,** `WHEAT_SCENARIO`: the crown, Adel's leaf shapes CN-Wheat's (`LeafShapes.cnwheat()`: echap's
-  Mercia profiles and Soissons' midribs, as CNW-Grass's stand; Adel's samples by default), `WHEAT_ON_A_SHOOT` and
-  the anchors, GRANAP's wheat root
+  Mercia profiles and Soissons' midribs, as CNW-Grass's stand; Adel's samples by default), `WHEAT_ON_A_SHOOT` with
+  thinner roots (`THINNER_ROOTS`, below) and the anchors, GRANAP's wheat root
   (`for_wheat_root`) and monocot stem, sheath and leaf, a soil node per root section, MECHA's soil boundary on it
   (`node_dirichlet`) and no collar condition, MECHA's sections reduced onto their conduits (`reduction =
   staticmethod(scenario_reduction)`, the scenario's `reduced`, `reduced_where`: a filter of the SubOrgans, every
@@ -177,9 +177,10 @@ exchange's canopy height was 0 and no element exchanged (gs, An and the transpir
 
 ## The run (`run.py`)
 
-`run.py` is the script to read first: two plants over two weeks of May, hour by hour, from their sowing (`python
-run.py [days] [plants] [folder]`, by default 14 days, 2 plants, `outputs/from_sowing`). It reads top to bottom: the
-settings (days, plants, the time step, the sowing's date), the stand (one row, 5 cm apart, 3 cm deep), the Scene
+`run.py` is the script to read first: two plants over 25 days of May, hour by hour, from their sowing (`python
+run.py [days] [folder]`, by default 25 days, `outputs/from_sowing`). It reads top to bottom: the
+settings (days, the time step, the sowing's date), the stand (`SOWING_DENSITY` over `SCENE_SIZE`: rows 15 cm apart,
+plants 5 cm apart in them, 3 cm deep; by default one row of two plants, more rows when the scene is wider), the Scene
 (the plants, the soil and the light, the weather, the run configuration `Compute(threads="auto")`), its
 recorder (the tables, frames every 12 hours with their views, the first plant's sections once a day, a checkpoint a
 day, the last one kept), `scene.simulate(...)`, then `scene.recorder.pack()`, the frames in one archive, checked,
@@ -220,14 +221,14 @@ every hour (the tables can be read while it runs):
   (`compute`) and the frames' archive;
 - `frames/`, while the run goes: a frame every 12 hours with its views (`frame_views="default"`), the sections of the
   first plant (`display_plants=["p0"]`) drawn in the frames of every 24 hours and the last (`display_period`);
-- `frames.fspm.zip`, at the end (`scene.recorder.pack()`): the frames folder in one archive, each file an unchanged
+- `frames.ecobox`, at the end (`scene.recorder.pack()`): the frames folder in one archive, each file an unchanged
   member. The archive is checked once written (every file of the folder a member, of the same size and CRC-32 read
-  back, and the archive valid by encoding3d's validator), then the folder is removed (`pack(keep_folder=True)`
-  keeps it; when the check fails, the folder stays and the error is raised). ParaView, `encoding3d.read_index` and
-  `read` open the archive as the folder; `encoding3d unpack frames.fspm.zip frames` gives it back;
+  back, and the archive valid by EcoBox's validator), then the folder is removed (`pack(keep_folder=True)`
+  keeps it; when the check fails, the folder stays and the error is raised). ParaView, `ecobox.read_index` and
+  `read` open the archive as the folder; `ecobox unpack frames.ecobox frames` gives it back;
 - `checkpoints/`: one a day, the last one kept (`keep_checkpoints=1`: each removed once the next is written; the
   anatomy templates and the reduced sections saved once, in `checkpoints/shared`, those no kept checkpoint uses
-  removed): `Scene.load_checkpoint` resumes the run from it, bit for bit, the frames unpacked from `frames.fspm.zip`
+  removed): `Scene.load_checkpoint` resumes the run from it, bit for bit, the frames unpacked from `frames.ecobox`
   into `frames/` again, the next ones added, all packed again at the end.
 
 **Its speed and memory.** `run.py` uses metafspm's defaults (`Compute(threads="auto")`, one process): about 40 s
@@ -253,16 +254,16 @@ segment ends), and:
 **The sections in the frames.** MECHA solves each section reduced (its conduits, soil node and vapour path kept),
 so the frames draw the first plant's sections as *instances* (metafspm's `display="instances"`, the recorder's
 default; `SceneRecorder(display="full")` for the former drawing): per section its transform and its kept nodes' `psi`; once
-per template and per archetype, in `frames/parts/` (listed in `scene.fspm.json`), the template's shape and nodes (their
+per template and per archetype, in `frames/parts/` (listed in `scene.ecobox.json`), the template's shape and nodes (their
 `tissue`) and the archetype's recovery operator; `psi` on every cell is a derived field, rebuilt for the sections you
-select. In ParaView (encoding3d's plugin): show the hidden layer "WheatPlant GranapAnatomy instances", pick a
-section, apply "encoding3d Select at scale" (scale SubOrgan): the section is drawn with `psi` on each cell (or tick
+select. In ParaView (EcoBox's plugin): show the hidden layer "WheatPlant GranapAnatomy instances", pick a
+section, apply "EcoBox Select at scale" (scale SubOrgan): the section is drawn with `psi` on each cell (or tick
 the reader's "Evaluate Derived Fields" for every section). `run.py`'s last line, `scene.recorder.pack()`, writes
-`frames.fspm.zip` (deflate, each frame an unchanged member: 16.3 MB for the 45.0 MB folder of a 2-plant 3-day run,
-which it then removes), which ParaView opens as the folder (`encoding3d.read_index` and `read` too; `encoding3d
-unpack` gives the folder back). `pvbatch encoding3d/paraview/check_in_paraview.py --instances shots
-outputs/<run>/frames.fspm.zip` checks it by hand (it passed on a 2-day run: three sections selected, their 30,065 and 3,420 cells' `psi` equal to
-`encoding3d.evaluate`'s).
+`frames.ecobox` (deflate, each frame an unchanged member: 16.3 MB for the 45.0 MB folder of a 2-plant 3-day run,
+which it then removes), which ParaView opens as the folder (`ecobox.read_index` and `read` too; `ecobox
+unpack` gives the folder back). `pvbatch ecobox/paraview/check_in_paraview.py --instances shots
+outputs/<run>/frames.ecobox` checks it by hand (it passed on a 2-day run: three sections selected, their 30,065 and 3,420 cells' `psi` equal to
+`ecobox.evaluate`'s).
 
 Its tests are in metafspm's `test/examples/test_use_case_1_assembly.py` (skipped without the ports), on one plant grown from its sowing to
 its first blade's emergence by daily steps (Adel and ArchiSimple grow it whatever the step; the light, the gas
@@ -280,6 +281,16 @@ What `run.py`'s run from the sowing shows (2026-11-04), the ports' gaps first:
   on the soil temperature (a constant 12 °C forcing) and an offered structural mass (`struct_mass_input`) that no
   model provides, infinite by default. So growth responds neither to the soil's water nor to the light. No carbon is
   allocated: the leaves' assimilation `An` is recorded but feeds no other model.
+
+- **Roots at a realistic potential.** Both models stay at their full potential, so the roots' parameters set the
+  shoot:root ratio. WHEAT's diameters come from Wheat-BRIDGES' calibration, where carbon limited the roots' growth:
+  at potential they gave 71 m and 1.5 g of roots per plant at 25 days, some 30 times the shoot's structural mass
+  (Adel's blade area times CN-Wheat's structural benchmarks: about 20 g m-2 for the laminae, 0.08 to 0.18 g m-1 for
+  the sheaths). A root's mass goes with its diameter squared and its elongation with EL times its diameter, so
+  lowering EL alone made the seminal roots too shallow (about 10 cm at 25 days). `THINNER_ROOTS` keeps WHEAT's EL
+  and gives seminal roots of 0.4 mm (instead of 0.7) and laterals closer to Dmin (RMD 0.3 instead of 0.57).
+  The two-plant run (2026-11-26) then gives 1.2 m and 0.017 g of roots per plant at 14 days and 3.4 m and 0.044 g
+  at 25 days: shoot:root 1.00 and 1.01. The diameters still need a measured source.
 
 - **Adel and ArchiSimple, a plant's stage.** The scenario's `start` (°Cd) advances Adel's shoot only: a shoot started
   at a few leaves has the roots of a seed; an older plant is a run resumed from a checkpoint.

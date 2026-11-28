@@ -1,4 +1,4 @@
-"""The scene's frames (SceneRecorder(frame_period=)): the initial state and every frame_period steps, a valid encoding3d
+"""The scene's frames (SceneRecorder(frame_period=)): the initial state and every frame_period steps, a valid EcoBox
 sequence whose frames rebuild the scene's DataStructures as they were; a restored scene carries on its index."""
 import json
 import os
@@ -6,10 +6,10 @@ import os
 import numpy as np
 import pytest
 
-from openalea import encoding3d
-from openalea.encoding3d.validate import validate_sequence
+from openalea import ecobox
+from openalea.ecobox.validate import validate_sequence
 
-from openalea.metafspm.io.encoding3d import from_frame
+from openalea.metafspm.io.ecobox import from_frame
 from openalea.metafspm.scene.scene import Scene, SceneRecorder
 
 from scene_doubles import DT, RootPopulation, SceneSoil, Seedlings, doubles_planting, soil_translator
@@ -27,7 +27,7 @@ def _files(folder) -> dict:
 
 
 def _index(folder) -> list:
-    with open(os.path.join(folder, "frames", "scene.fspm.json")) as file:
+    with open(os.path.join(folder, "frames", "scene.ecobox.json")) as file:
         return json.load(file)["frames"]
 
 
@@ -41,9 +41,9 @@ def test_frames_at_the_start_and_every_period(tmp_path):
     assert [entry["step"] for entry in frames] == [0, 2, 4]
     assert [entry["time"] for entry in frames] == [0., 2 * DT, 4 * DT]
     assert os.listdir(out) == ["frames"] or set(os.listdir(out)) == {"frames", "run.json", "scenario.json"}  # no CSV
-    report = validate_sequence(os.path.join(out, "frames", "scene.fspm.json"))
+    report = validate_sequence(os.path.join(out, "frames", "scene.ecobox.json"))
     assert report.ok, str(report)
-    last = from_frame(encoding3d.read(os.path.join(out, "frames", frames[-1]["file"])))
+    last = from_frame(ecobox.read(os.path.join(out, "frames", frames[-1]["file"])))
     for population in scene.populations:                  # the last frame is the scene now
         rebuilt = last[population.name]
         for name in population.data_structure.available_vars():
@@ -95,7 +95,7 @@ def test_a_frames_snapshot_shares_nothing_with_the_scene(tmp_path):
     """The frame handed to the writer thread is a snapshot: none of its arrays shares memory with the scene's
     (the DataStructures' variables, their MPGs' columns and topology arrays), so the next steps changing those do
     not change the file being written."""
-    from openalea.metafspm.io.encoding3d import scene_to_frame
+    from openalea.metafspm.io.ecobox import scene_to_frame
     from openalea.metafspm.scene.recorder import _snapshot
     scene = Scene(**_arguments(str(tmp_path / "out")))
     scene.simulate(2)
@@ -135,13 +135,13 @@ def test_a_frames_snapshot_shares_nothing_with_the_scene(tmp_path):
     for array in snapped:
         assert not any(np.shares_memory(array, other) for other in scene_arrays if array.size and other.size)
         assert not any(np.shares_memory(array, other) for other in framed if array.size and other.size)
-    before = encoding3d.to_bytes(snapshot)
+    before = ecobox.to_bytes(snapshot)
     for data_structure, _, _ in scene.data_structures().values():           # the next steps change the scene's arrays
         for store in data_structure._var_stores().values():
             for array in store.values():
                 if isinstance(array, np.ndarray) and array.dtype.kind == "f" and array.flags.writeable:
                     array += 1.
-    assert encoding3d.to_bytes(snapshot) == before
+    assert ecobox.to_bytes(snapshot) == before
 
 
 def test_the_writers_error_is_raised_in_the_runs_thread_and_one_frame_waits_for_the_other(tmp_path, monkeypatch):
