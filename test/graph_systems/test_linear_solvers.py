@@ -100,7 +100,8 @@ def test_a_diagonal_pivoting_system_keeps_superlus_pivots_on_the_diagonal(name):
     x = solver.solve(A, b, key="coupled", diagonal_pivoting=True)
     expected = spsolve(A, b, permc_spec="MMD_AT_PLUS_A")
     np.testing.assert_allclose(x, expected, rtol=1e-8, atol=1e-12 * np.abs(expected).max())
-    assert np.abs(A @ x - b).max() <= 1e-9 * np.abs(b).max()
+    backward_error = np.abs(A @ x - b).max() / (np.abs(A) @ np.abs(x) + np.abs(b)).max()     # the solve's own round-off
+    assert backward_error <= 1e-13
     np.testing.assert_array_equal(solver.solve(A, b, key="coupled", diagonal_pivoting=True), x)
     diagonal, partial = linear._diagonal_factor(A), splu(A, permc_spec="MMD_AT_PLUS_A")
     assert diagonal.L.nnz + diagonal.U.nnz < partial.L.nnz + partial.U.nnz      # partial pivoting's fill avoided
