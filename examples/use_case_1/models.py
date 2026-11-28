@@ -192,7 +192,7 @@ TABLES = {**WATER_TABLES, "leaves": LEAVES, "roots": ROOTS}
 FRAME_VARIABLES = {
     "WheatPlant": {"Compartment": ["water_potential", "tissue"], "Cell": ["tissue"], "Layer": ["tissue"],
                    "SubOrgan": ["length", "anatomy_class", "anatomy_template", "anatomy_kind", "PARa", "An", "gs",
-                                "transpiration"],
+                                "transpiration", "uptake"],
                    "*": []},
     "RichardsSoilModel": {"cell": ["water_potential", "water_content"]}}
 

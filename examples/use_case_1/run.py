@@ -35,7 +35,7 @@ from models import (FRAME_VARIABLES, LIGHT_SCENARIO, SCENE_TRANSLATOR, SOIL_SCEN
 
 DAYS = float(sys.argv[1]) if len(sys.argv) > 1 else 25
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDER = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "outputs", "from_sowing")
+FOLDER = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "outputs", "from_sowing_250")
 TIME_STEP = "1 h"
 START = "2026-05-10 00:00"     # the sowing, a May day: the first blade emerges after about a week (100 °Cd)
 
@@ -45,12 +45,11 @@ START = "2026-05-10 00:00"     # the sowing, a May day: the first blade emerges 
 # whole rows and plants). The plants sown 3 cm deep, each turned a third of a turn from the one before. By default
 # 0.10 x 0.15 m: one row of two plants; e.g. (0.40, 0.75): five rows of eight
 ROW_SPACING = 0.15
-SOWING_DENSITY = 400 / 3
-SCENE_SIZE = (0.10, 0.15)
+SOWING_DENSITY = 250
+SCENE_SIZE = (0.40, 0.40)
 rows = max(1, round(SCENE_SIZE[1] / ROW_SPACING))
 plants_per_row = max(1, round(SCENE_SIZE[0] * SOWING_DENSITY * ROW_SPACING))
-plants = stand(rows * plants_per_row, rows=rows, row_spacing=ROW_SPACING, sowing_density=SOWING_DENSITY, depth=0.03,
-               rotation=120.)
+plants = stand(rows * plants_per_row, rows=rows, row_spacing=ROW_SPACING, sowing_density=SOWING_DENSITY, depth=0.03)
 print(f"{rows * plants_per_row} plants: {rows} rows of {plants_per_row}, "
       f"a scene of {plants.x_range:.3g} x {plants.y_range:.3g} m")
 
