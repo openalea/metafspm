@@ -1,4 +1,4 @@
-"""The frames' views (encoding3d's views.json, the layers ParaView shows): io.encoding3d.default_views(scene) from the
+"""The frames' views (EcoBox's views.json, the layers ParaView shows): io.ecobox.default_views(scene) from the
 components' declarations, and SceneRecorder(frame_views=) writing them at the first frame, their names checked
 against it."""
 import copy
@@ -10,10 +10,10 @@ import types
 import numpy as np
 import pytest
 
-from openalea import encoding3d
-from openalea.encoding3d import views
+from openalea import ecobox
+from openalea.ecobox import views
 
-from openalea.metafspm.io.encoding3d import (default_views, filtered_view_columns, scene_to_frame, unrecorded,
+from openalea.metafspm.io.ecobox import (default_views, filtered_view_columns, scene_to_frame, unrecorded,
                                              write_views)
 from openalea.metafspm.scene.scene import Scene, SceneRecorder
 
@@ -89,7 +89,7 @@ def test_write_views_checks_the_schema(tmp_path):
     write_views(path, default_views(scene))
     assert views.read_views(path) == default_views(scene)
     with pytest.raises(ValueError):
-        write_views(path, {"encoding3d_views": 1, "configurations": {"c": {"layers": [{"name": "no source"}]}}})
+        write_views(path, {"ecobox_views": 1, "configurations": {"c": {"layers": [{"name": "no source"}]}}})
 
 
 def _views_file(folder) -> str:
@@ -113,7 +113,7 @@ def test_the_recorder_writes_the_default_views_at_the_first_frame(tmp_path):
 
 
 def test_given_views_are_checked_against_the_first_frame(tmp_path):
-    given = {"encoding3d_views": 1, "configurations": {"mine": {"layers": [
+    given = {"ecobox_views": 1, "configurations": {"mine": {"layers": [
         {"name": "soil", "source": {"data_structure": "SceneSoil", "kind": "grid"},
          "color_by": {"entity_set": "cell", "variable": "soil_nitrate"}},
         {"name": "leaves", "source": {"data_structure": "RootPopulation", "kind": "mesh", "mesh": "leaves"}}]}}}
@@ -130,8 +130,8 @@ def test_given_views_are_checked_against_the_first_frame(tmp_path):
 
 
 def _columns(folder, table="SubOrgan", data_structure="RootPopulation") -> set:
-    index = encoding3d.read_index(os.path.join(folder, "frames", "scene.fspm.json"))
-    frame = encoding3d.read(os.path.join(folder, "frames", index["frames"][-1]["file"]))
+    index = ecobox.read_index(os.path.join(folder, "frames", "scene.ecobox.json"))
+    frame = ecobox.read(os.path.join(folder, "frames", index["frames"][-1]["file"]))
     return set(frame.data_structure(data_structure).entity_set(table).columns)
 
 
@@ -150,7 +150,7 @@ def test_a_variables_filter_keeps_what_the_views_show(tmp_path):
     assert {"length", "struct_mass", "radius"} <= _columns(out)
     assert recorder.frame_variables(scene, views.read_views(_views_file(out)))["RootPopulation"]["SubOrgan"] == \
         ["length", "radius", "struct_mass"]
-    given = {"encoding3d_views": 1, "configurations": {"mine": {"layers": [
+    given = {"ecobox_views": 1, "configurations": {"mine": {"layers": [
         {"name": "soil", "source": {"data_structure": "SceneSoil", "kind": "grid"},
          "color_by": {"entity_set": "cell", "variable": "soil_nitrate"}}]}}}
     out = str(tmp_path / "given")
@@ -186,7 +186,7 @@ def test_the_recorded_variables(tmp_path):
 def test_frame_views_need_frames_and_valid_views(tmp_path):
     with pytest.raises(ValueError, match="frame_period"):
         SceneRecorder(str(tmp_path), frame_views="default")
-    with pytest.raises(ValueError, match="encoding3d_views"):
+    with pytest.raises(ValueError, match="ecobox_views"):
         SceneRecorder(str(tmp_path), frame_period="1 h", frame_views={"configurations": {}})
     with pytest.raises(TypeError, match="views dict"):
         SceneRecorder(str(tmp_path), frame_period="1 h", frame_views=3)
@@ -209,7 +209,7 @@ def test_a_restored_run_keeps_its_views(tmp_path):
                              time_step=DT, recorder=recorder())
     restored.run()
     restored.recorder.wait_for_frames()
-    with open(os.path.join(out, "frames", "scene.fspm.json")) as file:
+    with open(os.path.join(out, "frames", "scene.ecobox.json")) as file:
         assert [entry["step"] for entry in json.load(file)["frames"]] == [0, 2]      # a frame written since
     assert views.read_views(_views_file(out)) == saved
 
@@ -230,11 +230,11 @@ class _Drawing:
 
 
 def _meshes_per_frame(out) -> dict:
-    from openalea import encoding3d
+    from openalea import ecobox
     found = {}
-    with open(os.path.join(out, "frames", "scene.fspm.json")) as file:
+    with open(os.path.join(out, "frames", "scene.ecobox.json")) as file:
         for entry in json.load(file)["frames"]:
-            frame = encoding3d.read(os.path.join(out, "frames", entry["file"]))
+            frame = ecobox.read(os.path.join(out, "frames", entry["file"]))
             found[entry["step"]] = {mesh.name for mesh in frame.data_structure("RootPopulation").meshes}
     return found
 
@@ -260,7 +260,7 @@ def test_display_shapes_are_recorded_at_their_own_period(tmp_path):
 def test_display_shapes_of_some_plants(tmp_path):
     """display_plants: the display shapes of the plants named only; their mesh's vertices shared by its triangles
     (indices)."""
-    from openalea import encoding3d
+    from openalea import ecobox
     out = str(tmp_path / "some")
     scene = Scene(planting=doubles_planting([RootPopulation, RootPopulation]), time_step=DT,
                   recorder=SceneRecorder(out, summaries=False, frame_period="1 h", display_period="1 h",
@@ -270,7 +270,7 @@ def test_display_shapes_of_some_plants(tmp_path):
     scene.run()
     scene.finish()
     data_structure = population.data_structure
-    frame = encoding3d.read(os.path.join(out, "frames", "frame_000001.glb"))
+    frame = ecobox.read(os.path.join(out, "frames", "frame_000001.glb"))
     mesh = next(mesh for mesh in frame.data_structure("RootPopulation").meshes if mesh.name == "_Drawing")
     plants = np.asarray(data_structure.entity_ids("Plant"))[np.asarray(data_structure.owner("Plant"))]
     p1 = {name: vid for vid, name in population.plant_names().items()}["p1"]
@@ -297,8 +297,8 @@ def test_frames_folded_into_the_pattern():
     """scene_to_frame(fold=True) folds the plants' drawing into the scene's periodic pattern, for display: every
     segment's middle (the roots' tubes) and every triangle's centre within it, whole periods moved along x and y, z
     unchanged; the grid as it is; such a frame is not rebuilt."""
-    from openalea.encoding3d.views import segment_columns
-    from openalea.metafspm.io.encoding3d import fold_frame, from_frame
+    from openalea.ecobox.views import segment_columns
+    from openalea.metafspm.io.ecobox import fold_frame, from_frame
     scene = _scene()
     scene.run()
     frame = scene_to_frame(scene)

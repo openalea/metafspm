@@ -1,5 +1,5 @@
 """
-A reduced plant's sections drawn whole in an encoding3d frame: a component's display_triangles() draws a reduced
+A reduced plant's sections drawn whole in an EcoBox frame: a component's display_triangles() draws a reduced
 section's interior cells too (owner -1, owner_ids their display ids: solve.reduction.display_ids), and the frame writes
 the interiors as display rows (metafspm_display_only) of their scales' entity sets: the reduced system's unknown
 recovered (Reduction.recover_interiors, one factorisation per archetype) equal to the full plant's solve, their template's
@@ -9,12 +9,12 @@ DataStructure stays reduced); a selection by entity brings a section's interior 
 import numpy as np
 import pytest
 
-from openalea import encoding3d
-from openalea.encoding3d.validate import validate_bytes
+from openalea import ecobox
+from openalea.ecobox.validate import validate_bytes
 
 from openalea.metafspm.coupling.geometry import Triangles
 from openalea.metafspm.data_structure.configs import ScalesConfig as scales
-from openalea.metafspm.io.encoding3d import DISPLAY_ONLY, filter_frame, from_frame, to_frame
+from openalea.metafspm.io.ecobox import DISPLAY_ONLY, filter_frame, from_frame, to_frame
 from openalea.metafspm.solve.reduction import display_ids, is_display_id
 
 from layered_anatomy import section_template
@@ -79,7 +79,7 @@ def test_the_interiors_are_display_rows_with_the_full_solve_s_values(solved):
     cells = plants.entity_set("Cell").columns
     assert np.asarray(cells[DISPLAY_ONLY], dtype=bool).sum() == 3 * len(sections)      # the cortex's cells
     assert np.isin(compartments["complex"][shown], np.concatenate([cells["id"], np.asarray(sections)])).all()
-    assert validate_bytes(encoding3d.to_bytes(frame)).ok
+    assert validate_bytes(ecobox.to_bytes(frame)).ok
 
 
 def test_the_mesh_draws_the_interiors_on_their_rows(solved):
@@ -126,7 +126,7 @@ def test_a_variables_filter_applies_to_the_display_rows(solved):
     np.testing.assert_array_equal(compartments["water_potential"], full["water_potential"])
     assert set(frame.data_structures[0].entity_set("Cell").columns) <= {"id", "label", "complex", "parent",
                                                                         "edge_type", DISPLAY_ONLY}
-    assert validate_bytes(encoding3d.to_bytes(frame)).ok
+    assert validate_bytes(ecobox.to_bytes(frame)).ok
 
 
 def test_without_a_display_component_no_display_row_is_written(solved):

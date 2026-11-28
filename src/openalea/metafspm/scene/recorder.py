@@ -46,20 +46,20 @@ scene's steps, or "step" (every step); an output is written when the scene's tim
                                       (graph_system(conserved=...)), at the summaries' period: time, model,
                                       component, system, quantity, inflow, outflow, change, residual (change - inflow
                                       + outflow, since the last row), unit
-    frames/frame_<step>.glb, frames/scene.fspm.json
-                                      the whole scene (encoding3d), every frame_period: every scale, every
+    frames/frame_<step>.glb, frames/scene.ecobox.json
+                                      the whole scene (EcoBox), every frame_period: every scale, every
                                       row; the components' display shapes (e.g. GRANAP's sections) every
                                       display_period, a reduction's groups as instances of their templates
                                       (display="instances", the default)
-    frames/parts/<key>.glb            the parts the frames share (encoding3d 0.4): each template drawn and each
+    frames/parts/<key>.glb            the parts the frames share (EcoBox 0.4): each template drawn and each
                                       archetype's recovery operator, written once (its key: its content's hash), listed
-                                      in scene.fspm.json; those no frame refers to removed (a resumed run)
-    frames.fspm.zip                   with pack_at_finish (or recorder.pack()): the frames folder in one archive
-                                      (encoding3d.pack), written when the run finishes and checked (every file a
+                                      in scene.ecobox.json; those no frame refers to removed (a resumed run)
+    frames.ecobox                   with pack_at_finish (or recorder.pack()): the frames folder in one archive
+                                      (ecobox.pack), written when the run finishes and checked (every file a
                                       member, its size and CRC-32 read back, the archive valid), then the folder
-                                      removed (pack_keep_folder=True keeps it); ParaView and encoding3d.read open it
+                                      removed (pack_keep_folder=True keeps it); ParaView and ecobox.read open it
                                       as the folder, and a run resumed from a checkpoint unpacks it to go on
-    frames/views.json                 with frame_views: the layers ParaView shows (encoding3d's views), written at the
+    frames/views.json                 with frame_views: the layers ParaView shows (EcoBox's views), written at the
                                       first frame
     checkpoints/step_<iteration>/     Scene.checkpoint every checkpoint_period, the last keep_checkpoints kept (2:
                                       the last two; 1: the last only, each removed once the next is written)
@@ -480,9 +480,9 @@ FRAME_WRITINGS = ("background", "synchronous")
 def _snapshot(value):
     """*value* (a frame, or a part of it) with every array copied and every container new: nothing in it is shared
     with what built it (the scene's arrays, a component's caches), so that the next steps may change those while it
-    is written. The shared parts (encoding3d Template, Operator: immutable, keyed by their content) are kept."""
+    is written. The shared parts (EcoBox Template, Operator: immutable, keyed by their content) are kept."""
     import copy
-    from openalea.encoding3d import Operator, Template
+    from openalea.ecobox import Operator, Template
     if isinstance(value, np.ndarray):
         return value.copy()
     if isinstance(value, dict):
@@ -518,7 +518,7 @@ class SceneRecorder:
     The outputs of a Scene (see the module; every period a duration, "12 h", or "step"): *folder* (None: in memory,
     no files); *summaries* and their *summary_period*; *segment_plants* (planting names) and *segment_period*;
     *frame_period* and *frame_options*
-    (io.encoding3d.scene_to_frame's: geometry, standard_names, data_structures, scales, entities, variables, fold:
+    (io.ecobox.scene_to_frame's: geometry, standard_names, data_structures, scales, entities, variables, fold:
     the plants drawn folded into the scene's periodic pattern, for display);
     *display_period*: the frames that also carry the components' display shapes (display_triangles(), e.g. GRANAP's
     sections: drawings only, their data rows are in every frame), every display_period (a multiple of
@@ -528,27 +528,27 @@ class SceneRecorder:
     not recovered). A light log leaves out data explicitly, by frame_options (e.g. scales={"Wheat": ["Plant",
     "Axis", "Organ", "SubOrgan"]}: no anatomy rows in population Wheat's; variables={"Wheat": {"Compartment": ["psi",
     "tissue"], "SubOrgan": ["length", "radius"], "*": []}}: a few variables, the structure kept, see
-    io.encoding3d.filter_frame; "recorded": the variables the declarations record, their record=: state variables
+    io.ecobox.filter_frame; "recorded": the variables the declarations record, their record=: state variables
     and inputs, not parameters, settings or a grid's geometric descriptors); a variables filter keeps, besides what
     it names, what the frames' views select, colour and size tubes by (frame_variables(): the views given, or the
     default ones, those of the frame unfiltered by variables, read at the first frame), so that it names the data
     only.
-    *display*: how those frames draw the groups of a population's Reduction (io.encoding3d.to_frame's display):
+    *display*: how those frames draw the groups of a population's Reduction (io.ecobox.to_frame's display):
     "instances" (default; a population without a reduction is drawn as with "full") each group an instance of its
     template, its unknown on the template's nodes a derived field the reader rebuilds for the instances it selects
     (ParaView: Select at scale), the templates and the archetypes' recovery operators shared parts written once in
     frames/parts; "full" every interior recovered and written in every display frame; None the reduced groups not
-    drawn. *pack_at_finish*: the frames folder packed into frames.fspm.zip when the run finishes (*pack_compression*
+    drawn. *pack_at_finish*: the frames folder packed into frames.ecobox when the run finishes (*pack_compression*
     "deflate", the default, "lzma": about 3 times smaller, 5 times slower to pack, or "stored"), the archive checked,
     then the folder removed, unless *pack_keep_folder* (recorder.pack()).
     *checkpoint_period* and *keep_checkpoints* (None: all); *tables* {name: function(scene)} and *table_period*.
-    *frame_views*: the frames' views.json (encoding3d's views: layers for ParaView), written at the first frame: None
-    (none), "default" (io.encoding3d.default_views: the shoots, the roots as tubes, the soil grids), a views dict, or the
+    *frame_views*: the frames' views.json (EcoBox's views: layers for ParaView), written at the first frame: None
+    (none), "default" (io.ecobox.default_views: the shoots, the roots as tubes, the soil grids), a views dict, or the
     path of a views file; its names are checked against that frame, with a warning for each one it lacks. A restored
     run keeps the views.json it finds.
-    *frame_writing*: "background" (default) each frame built in the step's thread (io.encoding3d.scene_to_frame),
+    *frame_writing*: "background" (default) each frame built in the step's thread (io.ecobox.scene_to_frame),
     then a snapshot of it (its arrays copied: nothing the next steps change) written by one writer thread
-    (encoding3d.write, then the frames' index) while the next steps run; a frame waits for the one before (one
+    (ecobox.write, then the frames' index) while the next steps run; a frame waits for the one before (one
     snapshot in memory at most); a checkpoint, pack(), the run's end and a restore wait for it, and an error of the
     writer is raised in the run's thread there or at the next frame. "synchronous": written in the step's thread.
     The files are the same, byte for byte.
@@ -579,7 +579,7 @@ class SceneRecorder:
         if self.display_period and not self.frame_period:
             raise ValueError(f"SceneRecorder(display_period={display_period!r}): the frames carrying display shapes, "
                              "a multiple of frame_period: give a frame_period")
-        from openalea.metafspm.io.encoding3d import DISPLAYS
+        from openalea.metafspm.io.ecobox import DISPLAYS
         if display not in DISPLAYS:
             raise ValueError(f"SceneRecorder(display=...): one of {DISPLAYS}, got {display!r}")
         if "display" in self.frame_options:
@@ -619,8 +619,8 @@ class SceneRecorder:
         if self.folder is not None:
             os.makedirs(self.folder, exist_ok=True)
         if self.frame_period:
-            from openalea.metafspm.io.encoding3d import _encoding3d
-            _encoding3d()                 # fails now, not after the first steps, without openalea.encoding3d
+            from openalea.metafspm.io.ecobox import _ecobox
+            _ecobox()                 # fails now, not after the first steps, without openalea.ecobox
         self.frame_views = self._views_given(frame_views)
         self._views_written = False
         self._views = None
@@ -993,9 +993,9 @@ class SceneRecorder:
             raise ValueError("SceneRecorder(frame_views=...) are the frames' views: give it a frame_period")
         if isinstance(frame_views, str) and frame_views == "default":
             return frame_views
-        from openalea.metafspm.io.encoding3d import _encoding3d
-        _encoding3d()
-        from openalea.encoding3d import views
+        from openalea.metafspm.io.ecobox import _ecobox
+        _ecobox()
+        from openalea.ecobox import views
         if isinstance(frame_views, (str, os.PathLike)):
             frame_views = views.read_views(os.fspath(frame_views))
         if not isinstance(frame_views, dict):
@@ -1008,9 +1008,9 @@ class SceneRecorder:
 
     def _views_content(self, scene, folder: str, display: bool = False, unfiltered=None):
         """The frames' views (None without): a restored run's views.json, the views given, or the default ones,
-        those of the frame unfiltered by variables (*unfiltered*, built when not given; io.encoding3d.default_views)."""
-        from openalea.metafspm.io.encoding3d import default_views, scene_to_frame
-        from openalea.encoding3d import views
+        those of the frame unfiltered by variables (*unfiltered*, built when not given; io.ecobox.default_views)."""
+        from openalea.metafspm.io.ecobox import default_views, scene_to_frame
+        from openalea.ecobox import views
         path = os.path.join(folder, views.VIEWS_FILE)
         if self.frame_views is None:
             return None
@@ -1026,9 +1026,9 @@ class SceneRecorder:
 
     def frame_variables(self, scene, views: dict = None):
         """The frames' variables filter: frame_options' (None: every variable; "recorded": those the declarations
-        record, io.encoding3d.unrecorded), with the columns *views* select, colour or size tubes by kept
-        (io.encoding3d.with_view_columns): what a view shows is in every frame, whatever the filter names."""
-        from openalea.metafspm.io.encoding3d import _for, resolved_variables, with_view_columns
+        record, io.ecobox.unrecorded), with the columns *views* select, colour or size tubes by kept
+        (io.ecobox.with_view_columns): what a view shows is in every frame, whatever the filter names."""
+        from openalea.metafspm.io.ecobox import _for, resolved_variables, with_view_columns
         variables = self.frame_options.get("variables")
         if variables is None:
             return None
@@ -1039,8 +1039,8 @@ class SceneRecorder:
 
     def _write_views(self, frame, folder: str, content: dict) -> None:
         """views.json next to the first frame, its names checked against *frame* (a warning for each it lacks)."""
-        from openalea.metafspm.io.encoding3d import write_views
-        from openalea.encoding3d import views
+        from openalea.metafspm.io.ecobox import write_views
+        from openalea.ecobox import views
         path = os.path.join(folder, views.VIEWS_FILE)
         if not (self.resume and os.path.exists(path)):
             for issue in views.check_views(content, frame).issues:
@@ -1051,24 +1051,24 @@ class SceneRecorder:
     def _write_frame(self, scene, display: bool = False) -> str:
         """Write the scene's frame now (frames/frame_<step>.glb), with the components' display shapes when
         *display*, and the frames' index; the frame's path."""
-        from openalea.metafspm.io.encoding3d import _encoding3d, scene_to_frame
-        encoding3d = _encoding3d()
+        from openalea.metafspm.io.ecobox import _ecobox, scene_to_frame
+        ecobox = _ecobox()
         folder = os.path.join(self.folder, "frames")
         os.makedirs(folder, exist_ok=True)
-        index_path = os.path.join(folder, encoding3d.codec.INDEX_FILE)
+        index_path = os.path.join(folder, ecobox.codec.INDEX_FILE)
         first = self._frames is None
         if not first or self.resume:            # the frames packed, the folder removed: the run goes on in it
             self._unpack_frames()
         if first:
             self._frames, self._parts = [], set()
             if self.resume and os.path.exists(index_path):       # a restored run: the frames up to its step
-                index = encoding3d.read_index(index_path)
+                index = ecobox.read_index(index_path)
                 self._frames = [entry for entry in index["frames"] if entry["step"] <= scene.step_count]
                 for entry in self._frames:
                     entry.pop("path", None)
                 self._parts = set(index.get("parts", {}))
             elif os.path.exists(index_path):    # an earlier run's frames in this folder: removed (its parts below)
-                for entry in encoding3d.read_index(index_path)["frames"]:
+                for entry in ecobox.read_index(index_path)["frames"]:
                     _remove_file(os.path.join(folder, entry["file"]))
         name = f"frame_{scene.step_count:06d}.glb"
         if self._frame_variables is None:              # a filter keeps what the views show: the views first
@@ -1098,16 +1098,16 @@ class SceneRecorder:
 
     def _store_frame(self, frame, folder: str, entry: dict, first: bool) -> None:
         """*frame* written to folder/entry["file"] (its parts each once), and the frames' index updated."""
-        from openalea.metafspm.io.encoding3d import _encoding3d
-        encoding3d = _encoding3d()
-        index_path = os.path.join(folder, encoding3d.codec.INDEX_FILE)
-        self._parts.update(encoding3d.write(os.path.join(folder, entry["file"]), frame))   # its parts: once each
+        from openalea.metafspm.io.ecobox import _ecobox
+        ecobox = _ecobox()
+        index_path = os.path.join(folder, ecobox.codec.INDEX_FILE)
+        self._parts.update(ecobox.write(os.path.join(folder, entry["file"]), frame))   # its parts: once each
         self._frames = [known for known in self._frames if known["step"] != entry["step"]]
         self._frames.append(entry)
-        encoding3d.write_index(index_path, self._frames, time_unit="s", parts=sorted(self._parts))
+        ecobox.write_index(index_path, self._frames, time_unit="s", parts=sorted(self._parts))
         if first:                     # the parts of frames not listed (an earlier run in this folder) removed
-            encoding3d.prune_parts(index_path)
-            self._parts = set(encoding3d.read_index(index_path).get("parts", {}))
+            ecobox.prune_parts(index_path)
+            self._parts = set(ecobox.read_index(index_path).get("parts", {}))
 
     def wait_for_frames(self) -> None:
         """The frame being written by the writer thread (frame_writing "background") complete: its file and the
@@ -1132,16 +1132,16 @@ class SceneRecorder:
         _RECORDERS[id(self)] = self
 
     def pack(self, keep_folder: bool = None) -> str:
-        """The frames folder packed into frames.fspm.zip next to it (encoding3d.pack, pack_compression: each file
+        """The frames folder packed into frames.ecobox next to it (ecobox.pack, pack_compression: each file
         an unchanged member, read as the folder), the archive checked (every file a member, its size and CRC-32
-        read back, the archive valid: else encoding3d.ArchiveCheckError, the folder kept), then the folder removed
+        read back, the archive valid: else ecobox.ArchiveCheckError, the folder kept), then the folder removed
         unless *keep_folder* (None: pack_keep_folder); its path. SceneRecorder(pack_at_finish=True) calls it when
         the run finishes. Frames written after it (the run going on, or resumed) unpack the archive first."""
-        from openalea.metafspm.io.encoding3d import _encoding3d
-        encoding3d = _encoding3d()
+        from openalea.metafspm.io.ecobox import _ecobox
+        ecobox = _ecobox()
         keep_folder = self.pack_keep_folder if keep_folder is None else bool(keep_folder)
         self.wait_for_frames()                 # the frame being written, complete before the folder is packed
-        path = encoding3d.pack(os.path.join(self.folder, "frames"), os.path.join(self.folder, "frames.fspm.zip"),
+        path = ecobox.pack(os.path.join(self.folder, "frames"), os.path.join(self.folder, "frames.ecobox"),
                                compression=self.pack_compression, keep_folder=keep_folder)
         if self._run is not None:
             self._run["frames_archive"] = os.path.relpath(path, self.folder)
@@ -1150,12 +1150,12 @@ class SceneRecorder:
         return path
 
     def _unpack_frames(self) -> None:
-        """frames/ back from frames.fspm.zip when the folder was removed by pack (a run going on, or resumed)."""
+        """frames/ back from frames.ecobox when the folder was removed by pack (a run going on, or resumed)."""
         folder = os.path.join(self.folder, "frames")
-        archive = os.path.join(self.folder, "frames.fspm.zip")
-        if not os.path.exists(os.path.join(folder, "scene.fspm.json")) and os.path.isfile(archive):
-            from openalea.metafspm.io.encoding3d import _encoding3d
-            _encoding3d().unpack(archive, folder)
+        archive = os.path.join(self.folder, "frames.ecobox")
+        if not os.path.exists(os.path.join(folder, "scene.ecobox.json")) and os.path.isfile(archive):
+            from openalea.metafspm.io.ecobox import _ecobox
+            _ecobox().unpack(archive, folder)
 
     def _checkpoint(self, scene) -> str:
         """Scene.checkpoint into checkpoints/step_<iteration>, their parts saved once in checkpoints/shared; the older
@@ -1195,19 +1195,19 @@ class SceneRecorder:
                 if len(kept) < len(table):
                     kept.to_csv(path, index=False)
         self._unpack_frames()
-        index_path = os.path.join(self.folder, "frames", "scene.fspm.json")
+        index_path = os.path.join(self.folder, "frames", "scene.ecobox.json")
         if os.path.exists(index_path):
-            from openalea.metafspm.io.encoding3d import _encoding3d
-            encoding3d = _encoding3d()
-            index = encoding3d.read_index(index_path)
+            from openalea.metafspm.io.ecobox import _ecobox
+            ecobox = _ecobox()
+            index = ecobox.read_index(index_path)
             frames = [entry for entry in index["frames"] if entry["step"] <= scene.step_count]
             for entry in index["frames"]:          # the interrupted run's later frames removed
                 if entry["step"] > scene.step_count:
                     _remove_file(entry["path"])
             for entry in frames:
                 entry.pop("path", None)
-            encoding3d.write_index(index_path, frames, time_unit="s", parts=sorted(index.get("parts", {})))
-            encoding3d.prune_parts(index_path)          # the parts only the removed frames used
+            ecobox.write_index(index_path, frames, time_unit="s", parts=sorted(index.get("parts", {})))
+            ecobox.prune_parts(index_path)          # the parts only the removed frames used
 
     # ── run.json, scenario.json ───────────────────────────────────────────────
 

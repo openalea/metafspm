@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- The scene format is EcoBox (formerly encoding3d): `openalea.metafspm.io.ecobox` (was `io.encoding3d`), the
+  dependency `openalea.ecobox`, the frames' index `frames/scene.ecobox.json` and their archive `frames.ecobox` (was
+  `frames.fspm.zip`), the version key of views.json, `ecobox_views`; docs, examples and tests renamed alike.
+
 ### Added
 
 - Use case 1 keeps what a user reads and runs (`run.py`, `models.py`, `component.py`, its README with a short note on
@@ -96,7 +102,7 @@
   (`"checks"`) and in scenario.json's `"compute"`. doc/migration.md section 8.
 - run.json's `"versions"` is replaced by `"provenance"` (QA-9): python's version, every package the scene's models
   and components come from with its version and, for a clone, git commit and modified flag (numpy, scipy, pandas,
-  numba, openalea.mtg, encoding3d too), the start date, coupling, links, seeds and the parameters (their hash and
+  numba, openalea.mtg, EcoBox too), the start date, coupling, links, seeds and the parameters (their hash and
   the non-default values); `"forcings"` summarises the forcings applied (mean, least, greatest of the per-step
   means). Checkpoints (`scene.json`) carry the provenance and each component's declared variables, frames' `writer`
   the versions and commits (and metafspm's `"version"`); `Scene.load_checkpoint` warns with each difference

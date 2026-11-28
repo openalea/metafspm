@@ -8,7 +8,7 @@ writer, so that a run can be reproduced from its folder::
                                ["openalea.mecha: commit 9bcb3f9 (clean) then, 1a2b3c4 (modified) now", ...]
 
 packages: python's and every distribution the scene's models and components come from (metafspm, each port), with
-numpy, scipy, pandas, numba, openalea.mtg and encoding3d; an editable install (a clone) adds its git commit and
+numpy, scipy, pandas, numba, openalea.mtg and EcoBox; an editable install (a clone) adds its git commit and
 whether its tracked files were modified (dirty). seeds: each component's random_seed (Component.random's streams).
 parameters: the hash of every component's parameters and settings as the scene runs them, and those differing from
 their declared default. checks: the self-checks the run ran (Compute.checks). links: the scene translator's links (Translator.to_nested). The forcings applied are
@@ -30,7 +30,7 @@ from importlib.metadata import PackageNotFoundError, distribution, distributions
 import numpy as np
 
 # The packages every run records, whatever its models
-_ALWAYS = ("openalea.metafspm", "numpy", "scipy", "pandas", "numba", "openalea.mtg", "openalea.encoding3d")
+_ALWAYS = ("openalea.metafspm", "numpy", "scipy", "pandas", "numba", "openalea.mtg", "openalea.ecobox")
 
 
 @lru_cache(maxsize=None)

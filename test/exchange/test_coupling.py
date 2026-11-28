@@ -1,8 +1,8 @@
 """
-metafspm in an encoding3d coupling session (openalea.metafspm.io.coupling): the root growth model coupled to a carbon
-model of another platform through a RemoteComponent, the session run by encoding3d's coordinator.
+metafspm in an EcoBox coupling session (openalea.metafspm.io.coupling): the root growth model coupled to a carbon
+model of another platform through a RemoteComponent, the session run by EcoBox's coordinator.
 
-The remote carbon model here is a plain encoding3d participant in a thread (any platform's would answer the same
+The remote carbon model here is a plain EcoBox participant in a thread (any platform's would answer the same
 messages): it refines each root segment into two layers, and gives each layer a hexose concentration from its
 segment's structural mass; the coordinator averages them back to the segments, the growth model's C_hexose_root.
 metafspm owns the plants down to the segments, and follows the layers (created in its MPG).
@@ -16,8 +16,8 @@ import pytest
 
 pytest.importorskip("zmq")
 
-from openalea import encoding3d  # noqa: E402
-from openalea.encoding3d.coupling import (Coordinator, Declaration, EntitySetSpec, Link, Participant,  # noqa: E402
+from openalea import ecobox  # noqa: E402
+from openalea.ecobox.coupling import (Coordinator, Declaration, EntitySetSpec, Link, Participant,  # noqa: E402
                                        VariableSpec)
 from openalea.metafspm.coupling.component import FunctionalComponent, input_variable, state_variable  # noqa: E402
 from openalea.metafspm.solve.decorator import actual  # noqa: E402
@@ -25,13 +25,13 @@ from openalea.metafspm.data_structure.configs import ScalesConfig as scales  # n
 from openalea.metafspm.io.coupling import RemoteComponent  # noqa: E402
 
 from growth import DOC, RootGrowthProbe  # noqa: E402
-from test_encoding3d import _population  # noqa: E402
+from test_ecobox import _population  # noqa: E402
 
-NO_ID = encoding3d.NO_ID
+NO_ID = ecobox.NO_ID
 STEPS = 4
-# The command running Julia with encoding3d, PlantGraphs and ZMQ (e.g. "julia --project=env"): the carbon model in
+# The command running Julia with EcoBox, PlantGraphs and ZMQ (e.g. "julia --project=env"): the carbon model in
 # VirtualPlantLab (vpl_carbon.jl)
-JULIA = os.environ.get("ENCODING3D_JULIA")
+JULIA = os.environ.get("ECOBOX_JULIA")
 VPL_CARBON = os.path.join(os.path.dirname(__file__), "vpl_carbon.jl")
 
 
@@ -89,8 +89,8 @@ def run_carbon(endpoint, log):
                    "label": np.array(["Layer"] * len(ids), dtype=object),
                    "hexose": np.array([hexose(layers[layer][1], np.nan_to_num(masses.get(layer, 0.)))
                                        for layer in ids])}
-        participant.send(encoding3d.Frame(data_structures=[encoding3d.DataStructure("plant", entity_sets=[
-            encoding3d.EntitySet("Layer", rank=7, columns=columns)])], update=encoding3d.Update("carbon", removed)))
+        participant.send(ecobox.Frame(data_structures=[ecobox.DataStructure("plant", entity_sets=[
+            ecobox.EntitySet("Layer", rank=7, columns=columns)])], update=ecobox.Update("carbon", removed)))
 
 
 def run_metafspm(endpoint_of, start_carbon, tmp_path, removal=True):
@@ -144,7 +144,7 @@ def run_metafspm(endpoint_of, start_carbon, tmp_path, removal=True):
     session.join(60)
     for thread in threads:
         thread.join(60)
-    record = encoding3d.read_index(str(tmp_path / "record" / "scene.fspm.json"))
+    record = ecobox.read_index(str(tmp_path / "record" / "scene.ecobox.json"))
     assert [entry["step"] for entry in record["frames"]] == list(range(STEPS + 1))
     return log
 
@@ -164,7 +164,7 @@ def test_a_remote_model_as_a_component(transport, tmp_path):
     assert all(value > 0 for value in log[2].values())               # each layer's mass, copied from its segment
 
 
-@pytest.mark.skipif(not JULIA, reason="ENCODING3D_JULIA (Julia with encoding3d, PlantGraphs and ZMQ) is not set")
+@pytest.mark.skipif(not JULIA, reason="ECOBOX_JULIA (Julia with EcoBox, PlantGraphs and ZMQ) is not set")
 @pytest.mark.parametrize("transport", sorted(ENDPOINTS))
 def test_virtualplantlab_as_the_carbon_model(transport, tmp_path):
     """The same coupling, the carbon model in VirtualPlantLab: its layers a PlantGraphs graph grown by a rule."""
@@ -216,8 +216,8 @@ def run_grower(endpoint, log):
                    "edge_type": np.array(["successor"] * len(new_ids), dtype=object),
                    "label": np.array(["RootSegment"] * len(new_ids), dtype=object),
                    "length": np.full(len(new_ids), 0.5)}
-        participant.send(encoding3d.Frame(data_structures=[encoding3d.DataStructure("plant", entity_sets=[
-            encoding3d.EntitySet("SubOrgan", rank=6, columns=columns)])]))
+        participant.send(ecobox.Frame(data_structures=[ecobox.DataStructure("plant", entity_sets=[
+            ecobox.EntitySet("SubOrgan", rank=6, columns=columns)])]))
 
 
 def test_metafspm_shares_its_amounts_over_remote_segments(tmp_path):
@@ -302,7 +302,7 @@ def run_roots(endpoint, log):
                 entity_set_of("Organ", 5, [organ], [plant], [NO_ID], "RootInternode"),
                 entity_set_of("SubOrgan", 6, segments, [organ] * count, [NO_ID] + segments[:-1], "RootSegment",
                             length=np.ones(count), radius=np.full(count, 0.05))]
-        participant.send(encoding3d.Frame(data_structures=[encoding3d.DataStructure("plant", entity_sets=sets)]))
+        participant.send(ecobox.Frame(data_structures=[ecobox.DataStructure("plant", entity_sets=sets)]))
 
 
 def entity_set_of(name, rank, ids, complexes, parents, label, **variables):
@@ -310,7 +310,7 @@ def entity_set_of(name, rank, ids, complexes, parents, label, **variables):
                    parent=np.array(parents, dtype=np.int64),
                    edge_type=np.array(["none" if parent == NO_ID else "successor" for parent in parents], dtype=object),
                    label=np.array([label] * len(ids), dtype=object), **variables)
-    return encoding3d.EntitySet(name, rank=rank, columns=columns)
+    return ecobox.EntitySet(name, rank=rank, columns=columns)
 
 
 def test_metafspm_joins_a_plant_another_platform_builds():

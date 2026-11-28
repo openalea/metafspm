@@ -176,10 +176,10 @@ The `SceneRecorder` writes the run's outputs into one folder, as it runs:
   ```
 - **the water balances** of the solves that declare their quantity conserved (MECHA's plant water, the soil's water),
   in `summaries/conservation.csv`: inflow, outflow, change and residual per step;
-- **frames**: the whole scene in 3D, with its variables, as encoding3d files, every `frame_period`;
+- **frames**: the whole scene in 3D, with its variables, as ecobox files, every `frame_period`;
 - **checkpoints**: the whole state, every `checkpoint_period`, from which `Scene.load_checkpoint` resumes the run
   bit for bit;
-- `recorder.pack()`: the frames in one checked archive, `frames.fspm.zip`, at the end.
+- `recorder.pack()`: the frames in one checked archive, `frames.ecobox`, at the end.
 
 ## Running use case 1
 
@@ -205,7 +205,7 @@ nothing: everything is in its folder, after every hour:
 | `summaries/hand_declared/plant_water.csv`, `leaf_water.csv`, `soil_water.csv` | the water exchanged between the plants and the soil, and the potentials' hourly change (the lag's check) |
 | `summaries/conservation.csv` | the plant's and the soil's water balances (their residuals are round-off) |
 | `run.json` | the run's progress, then the time each model and component took |
-| `frames/`, then `frames.fspm.zip` | a frame every 12 hours; at the end, the frames packed into one archive |
+| `frames/`, then `frames.ecobox` | a frame every 12 hours; at the end, the frames packed into one archive |
 | `checkpoints/` | the last day's checkpoint |
 
 ## Looking at the results
@@ -213,19 +213,19 @@ nothing: everything is in its folder, after every hour:
 The tables are CSV files, readable while the run goes on: `pandas.read_csv("outputs/three_days/summaries/hand_declared/leaves.csv")`, or a
 spreadsheet.
 
-The frames are **encoding3d** files: each holds the whole scene at one time, every element's variables, the soil and
+The frames are **EcoBox** files: each holds the whole scene at one time, every element's variables, the soil and
 the 3D shapes. The format is meant to be shared with other plant modelling platforms. For now CPlantBox, GroIMP and
-VirtualPlantLab read the frames only through encoding3d's adapters, which are first proposals tested by hand.
-In ParaView, encoding3d's reader plugin opens `frames/scene.fspm.json` during the run, or `frames.fspm.zip` after
+VirtualPlantLab read the frames only through EcoBox's adapters, which are first proposals tested by hand.
+In ParaView, EcoBox's reader plugin opens `frames/scene.ecobox.json` during the run, or `frames.ecobox` after
 it, and plays the time steps. `frame_views="default"` prepares the layers: the shoot coloured by its organs' rank,
 the roots by their type, the soil by its pressure head. The first plant's sections are drawn once a day
 (`display_plants=["p0"]`) as instances of their templates: show the layer "WheatPlant GranapAnatomy instances",
-pick a section and apply "encoding3d Select at scale" (scale SubOrgan) to see MECHA's water potential `psi` in each
+pick a section and apply "EcoBox Select at scale" (scale SubOrgan) to see MECHA's water potential `psi` in each
 of its cells.
 
-The plugin is the file `encoding3d/paraview/plugin_encoding3d.py`, loaded once from ParaView's Tools → Manage
-Plugins... menu (Load New ..., tick Auto Load); `encoding3d/paraview/README.md` is the how-to. From Python,
-`openalea.encoding3d.read_index` and `read` open the same files.
+The plugin is the file `ecobox/paraview/plugin_ecobox.py`, loaded once from ParaView's Tools → Manage
+Plugins... menu (Load New ..., tick Auto Load); `ecobox/paraview/README.md` is the how-to. From Python,
+`openalea.ecobox.read_index` and `read` open the same files.
 
 ## Starting with one model
 
@@ -284,18 +284,18 @@ installed from source** (`pip install -e`), in an environment created from the p
 ```bash
 mkdir fspm && cd fspm
 git clone -b release2026 https://github.com/openalea/metafspm.git metafspm
-git clone -b other_platforms_bindings https://github.com/openalea/encoding3d.git encoding3d   # openalea.encoding3d (spec 0.4), a dependency of metafspm
+git clone -b other_platforms_bindings https://github.com/openalea/ecobox.git ecobox   # openalea.ecobox (spec 0.4), a dependency of metafspm
 ```
 
 | package | clone | environment, then install |
 |---|---|---|
-| ArchiSimple | `git clone -b develop https://github.com/openalea/archisimple.git archisimple` | `mamba env create -f archisimple/conda/environment.yml`, `mamba activate archisimple`, `pip install -e encoding3d`, `pip install -e metafspm` (the environment installs ArchiSimple) |
-| Adel | `git clone -b to_metafspm https://github.com/openalea/adel.git adel` | `mamba env create -n adel_dev -f adel/conda/environment.yml`, `mamba activate adel_dev`, `pip install -e encoding3d`, `pip install -e metafspm` |
-| Caribu | `git clone -b to_metafspm https://github.com/openalea/caribu.git caribu` (and Adel's, as above, for the wheat examples) | `mamba env create -n caribu -f caribu/conda/environment.yml`, `mamba activate caribu`, `pip install -e encoding3d`, `pip install -e metafspm` (and `pip install -e adel --no-deps`) |
-| GRANAP | `git clone -b to_metafspm https://github.com/openalea-incubator/GRANAP-dev.git GRANAP` | `mamba env create -f GRANAP/conda/environment.yaml`, `mamba activate granap`, `pip install -e encoding3d`, `pip install -e metafspm`, `pip install -e GRANAP` |
-| MECHA | GRANAP's, as above, and `git clone -b to_metafspm https://github.com/openalea-incubator/MECHA-dev.git MECHA-dev` | `mamba env create -f MECHA-dev/conda/environment.yaml`, `mamba activate mecha`, `pip install -e encoding3d`, `pip install -e metafspm`, `pip install -e GRANAP`, `pip install -e MECHA-dev` |
+| ArchiSimple | `git clone -b develop https://github.com/openalea/archisimple.git archisimple` | `mamba env create -f archisimple/conda/environment.yml`, `mamba activate archisimple`, `pip install -e ecobox`, `pip install -e metafspm` (the environment installs ArchiSimple) |
+| Adel | `git clone -b to_metafspm https://github.com/openalea/adel.git adel` | `mamba env create -n adel_dev -f adel/conda/environment.yml`, `mamba activate adel_dev`, `pip install -e ecobox`, `pip install -e metafspm` |
+| Caribu | `git clone -b to_metafspm https://github.com/openalea/caribu.git caribu` (and Adel's, as above, for the wheat examples) | `mamba env create -n caribu -f caribu/conda/environment.yml`, `mamba activate caribu`, `pip install -e ecobox`, `pip install -e metafspm` (and `pip install -e adel --no-deps`) |
+| GRANAP | `git clone -b to_metafspm https://github.com/openalea-incubator/GRANAP-dev.git GRANAP` | `mamba env create -f GRANAP/conda/environment.yaml`, `mamba activate granap`, `pip install -e ecobox`, `pip install -e metafspm`, `pip install -e GRANAP` |
+| MECHA | GRANAP's, as above, and `git clone -b to_metafspm https://github.com/openalea-incubator/MECHA-dev.git MECHA-dev` | `mamba env create -f MECHA-dev/conda/environment.yaml`, `mamba activate mecha`, `pip install -e ecobox`, `pip install -e metafspm`, `pip install -e GRANAP`, `pip install -e MECHA-dev` |
 
-Keep the folder names above: the environment files find metafspm, encoding3d (and GRANAP) next to the package. Each package's
+Keep the folder names above: the environment files find metafspm, ecobox (and GRANAP) next to the package. Each package's
 README gives the same steps. To update, `git pull` in each repository; the editable installs follow.
 
 Then compile the numba kernels once, metafspm's and those of every port installed (Adel's, Caribu's): without it,

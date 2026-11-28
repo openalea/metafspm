@@ -313,14 +313,14 @@ def test_the_soil_water_balance_closes_with_the_uptake(stepped):
 
 def test_the_frames_keep_what_the_default_views_show(stepped):
     """run.py's frames keep a few variables (models.FRAME_VARIABLES) and what the default views colour, select and
-    size tubes by (the recorder adds them), the Compartments' potential and tissue, a valid encoding3d frame marked
+    size tubes by (the recorder adds them), the Compartments' potential and tissue, a valid EcoBox frame marked
     filtered. The reduced sections are instances of their templates (display="instances", the default): the
     sections' derived psi is the recovered one of display="full" (its interior rows), the kept nodes' their own; the
     views declare the instances layer."""
-    from openalea import encoding3d
-    from openalea.encoding3d.validate import validate_bytes
-    from openalea.metafspm.io.encoding3d import DISPLAY_ONLY, default_views, filtered_view_columns, scene_to_frame
-    from openalea.metafspm.io.encoding3d import with_view_columns
+    from openalea import ecobox
+    from openalea.ecobox.validate import validate_bytes
+    from openalea.metafspm.io.ecobox import DISPLAY_ONLY, default_views, filtered_view_columns, scene_to_frame
+    from openalea.metafspm.io.ecobox import with_view_columns
     scene, _ = stepped
     views = default_views(scene, scene_to_frame(scene))
     # the frames' filter names the data; the recorder adds what the views show (SceneRecorder.frame_variables)
@@ -338,13 +338,13 @@ def test_the_frames_keep_what_the_default_views_show(stepped):
     assert sections.owners == "SubOrgan" and [field.name for field in sections.derived] == ["psi"]
     assert {"An", "PARa", "radius", "length"} <= set(plant.entity_set("SubOrgan").columns)
     assert plant.extras["metafspm"]["filtered"]["variables"]["Compartment"] == ["psi", "tissue", "water_potential"]
-    assert validate_bytes(encoding3d.to_bytes(frame, embed_parts=True)).ok
+    assert validate_bytes(ecobox.to_bytes(frame, embed_parts=True)).ok
     full = scene_to_frame(scene, variables=kept, display="full").data_structure("WheatPlant")
     rows = full.entity_set("Compartment").columns
     shown = np.asarray(rows[DISPLAY_ONLY], dtype=bool)
     assert shown.any() and not full.instance_sets                  # the interiors as display rows
     recovered = dict(zip(rows["id"][shown].tolist(), rows["psi"][shown].tolist()))
-    evaluated = encoding3d.evaluate(frame, "psi")
+    evaluated = ecobox.evaluate(frame, "psi")
     from openalea.metafspm.solve.reduction import display_ids
     for row in range(0, sections.count, max(1, sections.count // 7)):      # a few sections
         owner = int(sections.columns["owner"][row])
