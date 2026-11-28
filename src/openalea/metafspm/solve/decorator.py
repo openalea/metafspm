@@ -6,6 +6,7 @@ coupled equations over a DataStructure's graph.
 
     @rate, @state, @totalrate, @totalstate, @stepinit, @deficit, @axial,      a step, by its row in the schedule
     @potential, @allocation, @actual, @segmentation, @postsegmentation, ...
+    _step = rescheduled(Base._step, actual, rate)                          an inherited step at another row
 
     @graph_system(node_unknowns, edge_unknowns=(), solver="newton", ...)    an inner class of equations, solved
                                                                             at its schedule_as row
@@ -115,6 +116,46 @@ allocation       = _step("allocation")
 actual           = _step("actual")
 segmentation     = _step("segmentation")
 postsegmentation = _step("postsegmentation")
+
+
+class rescheduled:
+    """
+    An inherited step placed elsewhere in a subclass's schedule, without repeating it::
+
+        @dataclass
+        class WaterAndSolutes(Hydraulics, Solutes):
+            _tail_weight = rescheduled(Solutes._tail_weight, actual, rate)     # as @actual @rate: after the rates
+
+    The subclass gets a copy of the base's step function under its own name (the step's class is its function's
+    qualified name), its options kept (where, include_inactive, memo, vectorized, its outputs' locations), with the
+    *decorators* applied as they would be written above it (the last one first). The base's schedule is unchanged.
+    """
+
+    def __init__(self, function, *decorators):
+        if not decorators:
+            raise ValueError(f"rescheduled({function.__name__}): give the step decorators it is scheduled with")
+        if getattr(function, "__step_tag__", None) is None:
+            raise ValueError(f"rescheduled({function.__name__}): not a step (no step decorator)")
+        self.function, self.decorators = function, decorators
+
+    def __set_name__(self, owner, name):
+        original = self.function
+        if name != original.__name__:
+            raise ValueError(f"{owner.__name__}.{name} = rescheduled({original.__name__}): the step keeps its name "
+                             f"(its outputs are named after it)")
+        copy = types.FunctionType(original.__code__, original.__globals__, original.__name__, original.__defaults__,
+                                  original.__closure__)
+        copy.__kwdefaults__ = original.__kwdefaults__
+        copy.__annotations__ = dict(original.__annotations__)
+        copy.__doc__ = original.__doc__
+        copy.__module__ = owner.__module__
+        copy.__qualname__ = f"{owner.__qualname__}.{name}"
+        options = dict(vectorized=original.__step_tag__["vectorized"], where=original.__where__,
+                       include_inactive=original.__include_inactive__, memo=original.__memo__,
+                       locations=dict(original.__output_locations__))
+        for decorator in reversed(self.decorators):
+            copy = decorator(copy, **options)
+        setattr(owner, name, copy)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -432,7 +473,7 @@ def linear_system(instance, name: str):
     names = tuple(f"{cls.__name__}.{name}" for cls in type(instance).__mro__
                   if name in getattr(cls, "_graph_system_specs", {}))
     return LinearSystem(key=(type(instance).__name__, name, id(instance)), names=names,
-                        properties=frozenset({"symmetric"} if spec_def.get("symmetric") else ()))
+                        properties=frozenset(name for name in ("symmetric", "diagonal_pivoting") if spec_def.get(name)))
 
 
 def linear_systems(components) -> dict:
@@ -1786,6 +1827,7 @@ def graph_system(
     condense               = None,
     conserved              = None,
     symmetric              = False,
+    diagonal_pivoting      = False,
 ):
     """
     Inner-class decorator that wires a graph-system solve into the schedule::
@@ -1864,6 +1906,12 @@ def graph_system(
         eliminated or held by a Robin term): checked once per pattern (solve.linear.SymmetryError when it is not).
         A property, not a library: the run's Compute(linear_solver=) maps it to a backend, e.g.
         {"symmetric": "cholmod"} (CHOLMOD's Cholesky), or names the system itself ("Component._system").
+
+    diagonal_pivoting: its linear steps' pivots are best kept on the diagonal (each field's own block diagonally
+        dominant in its columns, the coupling between fields large: a direct solver's partial pivoting leaves the
+        diagonal and fills its factors, e.g. MECHA's water and sucrose coupled, 25 s a solve against 1): SuperLU's
+        backends factorise it in their symmetric mode (solve.linear.DIAGONAL_PIVOT_THRESHOLD); the others pivot
+        their own way. A property too: a mapping may name it.
     """
 
     _check_where(where, "graph_system")
@@ -1930,6 +1978,7 @@ def graph_system(
         "condense"      : condense,
         "conserved"     : check_conserved(conserved),
         "symmetric"     : bool(symmetric),
+        "diagonal_pivoting": bool(diagonal_pivoting),
     }
 
     def decorator(cls):
